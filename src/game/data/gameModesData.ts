@@ -1,0 +1,92 @@
+/**
+ * gameModesData - Configurações completas dos Modos de Jogo Pedagógicos do EstudeMy
+ */
+
+import { GameModeConfig, GameModeId } from '../types';
+
+export const GAME_MODES_CONFIG: Record<GameModeId, GameModeConfig> = {
+  campanha: {
+    id: 'campanha',
+    name: 'Trilha da Sabedoria',
+    tagline: 'A Jornada Principal',
+    description: 'Avance pela narrativa das trilhas de estudo, enfrente guardiões conceituais e derrote o chefe temático.',
+    icon: 'Sword',
+    hasTimer: false,
+    initialTimeSeconds: 0,
+    timeBonusPerCorrect: 0,
+    timePenaltyPerWrong: 0,
+    hasWaves: false,
+    bossOnly: false,
+    streakBonusEnabled: true,
+    xpMultiplier: 1.0,
+    coinMultiplier: 1.0,
+  },
+
+  speedrun: {
+    id: 'speedrun',
+    name: 'Ataque Contra o Tempo',
+    tagline: 'Timer Decrescente por Fase',
+    description: 'Um cronômetro em contagem regressiva que reduz a cada fase! Acertos concedem bônus de tempo para mantê-lo vivo.',
+    icon: 'Zap',
+    hasTimer: true,
+    initialTimeSeconds: 50,
+    timeBonusPerCorrect: 3,
+    timePenaltyPerWrong: 5,
+    hasWaves: false,
+    bossOnly: false,
+    streakBonusEnabled: true,
+    xpMultiplier: 1.5,
+    coinMultiplier: 1.8,
+  },
+
+  sobrevivencia: {
+    id: 'sobrevivencia',
+    name: 'Torre Infinita (Torre do Saber)',
+    tagline: 'Suba a Torre • Morte Reseta Tudo',
+    description: 'Desafio vertical contínuo da Torre: a cada inimigo derrotado você sobe um andar. Se for derrotado, volta ao Andar 1!',
+    icon: 'Shield',
+    hasTimer: false,
+    initialTimeSeconds: 0,
+    timeBonusPerCorrect: 0,
+    timePenaltyPerWrong: 0,
+    hasWaves: true,
+    bossOnly: false,
+    streakBonusEnabled: true,
+    xpMultiplier: 2.0,
+    coinMultiplier: 2.2,
+  },
+
+  boss_rush: {
+    id: 'boss_rush',
+    name: 'Arena dos Mestres (Boss Rush)',
+    tagline: 'Apenas Chefes • Vida Consecutiva',
+    description: 'Enfrente exclusivamente os grandes Chefes em sequência! Sua vida NÃO regenera: você começa o próximo chefe com a vida que terminou o anterior.',
+    icon: 'Trophy',
+    hasTimer: false,
+    initialTimeSeconds: 0,
+    timeBonusPerCorrect: 0,
+    timePenaltyPerWrong: 0,
+    hasWaves: false,
+    bossOnly: true,
+    streakBonusEnabled: true,
+    xpMultiplier: 2.5,
+    coinMultiplier: 3.0,
+  },
+
+  mundo_aberto: {
+    id: 'mundo_aberto',
+    name: 'Mundo Aberto',
+    tagline: 'Exploração Livre • Converse com NPCs (Sem XP)',
+    description: 'Ande livremente pelo mundo aberto com seu herói, explore cenários e converse com NPCs para aprender dicas pedagógicas e segredos.',
+    icon: 'Compass',
+    hasTimer: false,
+    initialTimeSeconds: 0,
+    timeBonusPerCorrect: 0,
+    timePenaltyPerWrong: 0,
+    hasWaves: false,
+    bossOnly: false,
+    streakBonusEnabled: false,
+    xpMultiplier: 0,
+    coinMultiplier: 0,
+  },
+};
