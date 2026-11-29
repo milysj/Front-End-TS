@@ -235,7 +235,11 @@
     "xpLabel": "XP",
     "guerreiro": "Guerrero",
     "mago": "Mago",
-    "samurai": "Samurái"
+    "samurai": "Samurái",
+    "subtitle": "Los mejores héroes de la semana",
+    "xpTab": "Nivel / XP",
+    "accuracyTab": "Promedio de Aciertos",
+    "noUsers": "Aún no hay héroes en la clasificación."
   },
   "myCourses": {
     "title": "Mis Cursos",
@@ -430,7 +434,11 @@
     "xpLabel": "XP",
     "guerreiro": "Guerrero",
     "mago": "Mago",
-    "samurai": "Samurái"
+    "samurai": "Samurái",
+    "subtitle": "Los mejores héroes de la semana",
+    "xpTab": "Nivel / XP",
+    "accuracyTab": "Promedio de Aciertos",
+    "noUsers": "Aún no hay héroes en la clasificación."
   },
   "myCourses": {
     "title": "Mis Cursos",

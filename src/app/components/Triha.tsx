@@ -1,9 +1,38 @@
 "use client";
 import React, { useState, useRef, useLayoutEffect, useEffect } from "react";
-import { BookText, ArrowUp, Bookmark, BookmarkCheck, BookOpen, HelpCircle, Sparkles, Trophy, Swords, Zap, Shield, Compass, Play } from "lucide-react";
+import {
+  BookText,
+  ArrowUp,
+  Bookmark,
+  BookmarkCheck,
+  BookOpen,
+  HelpCircle,
+  Sparkles,
+  Trophy,
+  Swords,
+  Zap,
+  Shield,
+  Compass,
+  Play,
+  Lock,
+  Globe,
+  DollarSign,
+  Gift,
+  Key,
+  Copy,
+  Check,
+  QrCode,
+  CreditCard,
+  Percent,
+  ArrowRight,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
 import SplashScreen from "@/app/components/game/SplashScreen";
 import GameGuideModal from "@/app/components/game/GameGuideModal";
+import QRCodeModal from "@/app/components/trilha/QRCodeModal";
+import CheckoutModal from "@/app/components/trilha/CheckoutModal";
 import NPSForm from "@/app/components/NPSForm";
 import {
   buscarFasesPorTrilha,
@@ -14,6 +43,19 @@ import apiClient from "@/app/services/api";
 import { API_ENDPOINTS } from "@/app/config/api.config";
 import { GAME_MODES_CONFIG } from "@/game/data/gameModesData";
 import { GameModeId } from "@/game/types";
+import {
+  copyToClipboard,
+  getDeterministicTrailCode,
+  getOrGenerateTrailAccessCode,
+  isTrailUnlocked,
+  isTrilhaPaga,
+  isTrilhaPrivada,
+  validateAndUnlockTrail,
+} from "@/app/services/trilhaAcessoService";
+import {
+  calcularSplit,
+  isTrilhaComprada,
+} from "@/app/services/pagamentoService";
 
 interface Fase {
   _id: string;
@@ -27,6 +69,7 @@ interface Fase {
 
 interface TrilhasProps {
   trilhaId?: string;
+  accessCode?: string;
 }
 
 function TooltipDescricao({
@@ -105,7 +148,7 @@ function TooltipDescricao({
   );
 }
 
-export default function Trilhas({ trilhaId }: TrilhasProps) {
+export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
   const { t } = useLanguage();
   const [fases, setFases] = useState<Fase[]>([]);
   const [trilha, setTrilha] = useState<any>(null);
@@ -118,6 +161,13 @@ export default function Trilhas({ trilhaId }: TrilhasProps) {
   const [salvando, setSalvando] = useState(false);
   const [progressoFases, setProgressoFases] = useState<Map<string, boolean>>(new Map());
   const [personagemUsuario, setPersonagemUsuario] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<{
+    _id?: string;
+    id?: string;
+    nome?: string;
+    email?: string;
+    tipoUsuario?: string;
+  } | null>(null);
   const [mostrarSplash, setMostrarSplash] = useState(false);
   const [urlParaRedirecionar, setUrlParaRedirecionar] = useState<string | null>(null);
   const [mostrarNPS, setMostrarNPS] = useState(false);
@@ -126,6 +176,16 @@ export default function Trilhas({ trilhaId }: TrilhasProps) {
   const [towerRecord, setTowerRecord] = useState<number>(1);
   const [speedrunConcluidas, setSpeedrunConcluidas] = useState<string[]>([]);
   const [bossRushConcluidas, setBossRushConcluidas] = useState<string[]>([]);
+
+  // Estados de Trilhas Privadas e Pagamento (espelhando Mobile)
+  const [isUnlocked, setIsUnlocked] = useState(true);
+  const [isPurchased, setIsPurchased] = useState(false);
+  const [studentCodeInput, setStudentCodeInput] = useState("");
+  const [studentCodeError, setStudentCodeError] = useState<string | null>(null);
+  const [teacherCodeCopied, setTeacherCodeCopied] = useState(false);
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"PIX" | "CARTAO">("PIX");
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.localStorage) return;
@@ -197,8 +257,11 @@ export default function Trilhas({ trilhaId }: TrilhasProps) {
 
         if (!isMounted) return;
 
-        if (isMounted && userRes.data?.personagem) {
-          setPersonagemUsuario(userRes.data.personagem);
+        if (isMounted && userRes.data) {
+          setCurrentUser(userRes.data);
+          if (userRes.data?.personagem) {
+            setPersonagemUsuario(userRes.data.personagem);
+          }
         }
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
@@ -728,6 +791,70 @@ export default function Trilhas({ trilhaId }: TrilhasProps) {
     return "/img/personagem.png"; // Default
   };
 
+  // Avalia privacidade, pagamento e desbloqueio automático via ?code=
+  const isPrivateTrail = isTrilhaPrivada(trilha);
+  const isPaidTrail = isTrilhaPaga(trilha);
+  const currentUserId = currentUser?._id || currentUser?.id;
+  const isTeacherOrCreator = Boolean(
+    currentUser?.tipoUsuario === "PROFESSOR" ||
+      currentUser?.tipoUsuario === "ADMINISTRADOR" ||
+      currentUser?.tipoUsuario === "OWNER" ||
+      (currentUserId &&
+        trilha &&
+        (trilha.criadoPor === currentUserId ||
+          trilha.criadoPor?._id === currentUserId ||
+          trilha.usuario?._id === currentUserId))
+  );
+
+  const effectiveTrailId = String(trilha?._id || trilhaId || "");
+  const effectiveCode =
+    isPrivateTrail && effectiveTrailId
+      ? getOrGenerateTrailAccessCode(
+          effectiveTrailId,
+          trilha?.codigoAcesso,
+          trilha?.disponibilidade
+        ) || getDeterministicTrailCode(effectiveTrailId)
+      : "";
+
+  const precoNumerico = isPaidTrail
+    ? Number(trilha?.preco) > 0
+      ? Number(trilha?.preco)
+      : 29.9
+    : 0;
+  const splitPagamento = calcularSplit(precoNumerico);
+
+  useEffect(() => {
+    if (!trilha || !effectiveTrailId) return;
+
+    const purchased = isTrilhaComprada(effectiveTrailId, currentUserId);
+    setIsPurchased(purchased);
+
+    if (!isPrivateTrail && !isPaidTrail) {
+      setIsUnlocked(true);
+      return;
+    }
+
+    if (isTeacherOrCreator || purchased || isTrailUnlocked(effectiveTrailId)) {
+      setIsUnlocked(true);
+      return;
+    }
+
+    if (accessCode && validateAndUnlockTrail(trilha, accessCode)) {
+      setIsUnlocked(true);
+      return;
+    }
+
+    setIsUnlocked(false);
+  }, [
+    trilha,
+    effectiveTrailId,
+    isPrivateTrail,
+    isPaidTrail,
+    isTeacherOrCreator,
+    currentUserId,
+    accessCode,
+  ]);
+
   // Se não houver trilhaId, mostrar mensagem
   if (!trilhaId) {
     return (
@@ -752,59 +879,430 @@ export default function Trilhas({ trilhaId }: TrilhasProps) {
     );
   }
 
+  const handleTeacherCopyCode = async () => {
+    if (!effectiveCode) return;
+    await copyToClipboard(effectiveCode);
+    setTeacherCodeCopied(true);
+    setTimeout(() => setTeacherCodeCopied(false), 2400);
+  };
+
+  const handleStudentUnlockSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trilha || !studentCodeInput.trim()) {
+      setStudentCodeError("Digite o código de acesso fornecido pelo professor.");
+      return;
+    }
+    const ok = validateAndUnlockTrail(trilha, studentCodeInput);
+    if (ok) {
+      setStudentCodeError(null);
+      setIsUnlocked(true);
+    } else {
+      setStudentCodeError("Código inválido. Verifique o código com seu professor.");
+    }
+  };
+
   return (
     <>
       {mostrarSplash && (
         <SplashScreen onComplete={handleSplashComplete} />
       )}
-      <div className="relative min-h-screen flex flex-col items-center pt-10">
-        {/* Cabeçalho */}
-        <div className="bg-[var(--bg-card)] rounded-t-xl px-6 py-4 mb-4 shadow-md text-[var(--text-primary)] w-[90%] max-w-3xl flex justify-between items-center border border-[var(--border-color)] transition-colors duration-300" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--border-color)' }}>
-        <div>
-          <p className="text-sm font-bold opacity-80 text-[var(--text-secondary)]">
-            {trilha?.materia || t("trail.title")}
-          </p>
-          <h2 className="text-xl font-bold text-[var(--text-primary)]">
-            {trilha?.titulo || t("trail.title")}
-          </h2>
-        </div>
-         <div className="flex items-center gap-2">
-           {(trilhaId || trilha?._id) && (
-             <button
-               onClick={handleSalvarTrilha}
-               disabled={salvando || !(trilhaId || trilha?._id)}
-               className={`flex items-center gap-2 border-2 rounded-xl px-3 py-1 font-bold transform active:translate-y-1 shadow-[0_6px_0px_rgba(0,0,0,0.2)] active:shadow-[0_2px_0px_rgba(0,0,0,0.3)] transition-all duration-150 ${
-                 trilhaSalva
-                   ? "bg-yellow-500 border-yellow-500 text-[var(--text-primary)] hover:bg-yellow-600"
-                   : "bg-transparent border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-input)]"
-               }`}
-               style={trilhaSalva ? {} : { borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
-               title={trilhaSalva ? t("trail.saved") : t("trail.save")}
-             >
-               {trilhaSalva ? (
-                 <BookmarkCheck className="w-4 h-4" />
-               ) : (
-                 <Bookmark className="w-4 h-4" />
-               )}
-               {salvando ? "..." : trilhaSalva ? t("trail.saved") : t("trail.save")}
-             </button>
-           )}
-          <button
-            onClick={() => setMostrarGuia(true)}
-            className="flex items-center gap-2 border-2 border-[var(--border-color)] rounded-xl px-3 py-1 text-[var(--text-primary)] font-bold transform active:translate-y-1 shadow-[0_6px_0px_rgba(0,0,0,0.2)] active:shadow-[0_2px_0px_rgba(0,0,0,0.3)] transition-all duration-150 hover:bg-[var(--bg-input)] cursor-pointer"
-            style={{ borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
-          >
-            <BookText className="w-4 h-4 " />
-            {t("trail.guide")}
-          </button>
-        </div>
-      </div>
+      <div className="relative min-h-screen flex flex-col items-center pt-8 pb-16 px-3 sm:px-4">
+        {/* Cabeçalho Moderno da Trilha */}
+        <div
+          className="bg-[var(--bg-card)] rounded-2xl px-5 sm:px-6 py-5 mb-5 shadow-md text-[var(--text-primary)] w-full max-w-3xl border border-[var(--border-color)] transition-colors duration-300 space-y-3"
+          style={{
+            backgroundColor: "var(--bg-card)",
+            color: "var(--text-primary)",
+            borderColor: "var(--border-color)",
+          }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5 min-w-0">
+              {/* Badges de status (Pagamento + Privacidade) */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-500">
+                  {trilha?.materia || t("trail.title")}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-white ${
+                    isPurchased
+                      ? "bg-emerald-600"
+                      : isPaidTrail
+                      ? "bg-amber-500 text-slate-950"
+                      : "bg-teal-600"
+                  }`}
+                >
+                  {isPurchased ? (
+                    <>
+                      <CheckCircle2 className="w-3 h-3" /> Adquirida
+                    </>
+                  ) : isPaidTrail ? (
+                    <>
+                      <DollarSign className="w-3 h-3" /> R$ {precoNumerico.toFixed(2).replace(".", ",")}
+                    </>
+                  ) : (
+                    <>
+                      <Gift className="w-3 h-3" /> Gratuita
+                    </>
+                  )}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-white ${
+                    isPrivateTrail ? "bg-violet-600" : "bg-sky-600"
+                  }`}
+                >
+                  {isPrivateTrail ? (
+                    <>
+                      <Lock className="w-3 h-3" /> Privada
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="w-3 h-3" /> Aberta
+                    </>
+                  )}
+                </span>
+              </div>
 
-      {/* Seletor dos 5 Modos de Jogo RPG */}
-      <div
-        className="w-[90%] max-w-3xl mb-10 rounded-b-xl rounded-t-md bg-[var(--bg-card)] border border-[var(--border-color)] shadow-md p-4 transition-colors duration-300"
-        style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border-color)" }}
-      >
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] leading-tight">
+                {trilha?.titulo || t("trail.title")}
+              </h2>
+              {trilha?.descricao && (
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                  {trilha.descricao}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {(trilhaId || trilha?._id) && (
+                <button
+                  onClick={handleSalvarTrilha}
+                  disabled={salvando || !(trilhaId || trilha?._id)}
+                  className={`flex items-center gap-1.5 border-2 rounded-xl px-3 py-1.5 text-xs font-bold transition-all duration-150 cursor-pointer ${
+                    trilhaSalva
+                      ? "bg-amber-500 border-amber-500 text-slate-950 hover:bg-amber-400"
+                      : "bg-[var(--bg-input)] border-[var(--border-color)] text-[var(--text-primary)] hover:border-amber-400"
+                  }`}
+                  title={trilhaSalva ? t("trail.saved") : t("trail.save")}
+                >
+                  {trilhaSalva ? (
+                    <BookmarkCheck className="w-4 h-4" />
+                  ) : (
+                    <Bookmark className="w-4 h-4" />
+                  )}
+                  <span>
+                    {salvando
+                      ? "..."
+                      : trilhaSalva
+                      ? t("trail.saved")
+                      : t("trail.save")}
+                  </span>
+                </button>
+              )}
+              <button
+                onClick={() => setMostrarGuia(true)}
+                className="flex items-center gap-1.5 border-2 border-[var(--border-color)] bg-[var(--bg-input)] rounded-xl px-3 py-1.5 text-xs text-[var(--text-primary)] font-bold hover:border-indigo-500 transition-all duration-150 cursor-pointer"
+              >
+                <BookText className="w-4 h-4 text-indigo-500" />
+                <span>{t("trail.guide")}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Botão rápido de compra no header se trilha for paga e bloqueada */}
+          {!isUnlocked && isPaidTrail && !isPurchased && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedPaymentMethod("PIX");
+                setCheckoutModalVisible(true);
+              }}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm shadow-lg transition cursor-pointer"
+            >
+              <CreditCard className="w-4 h-4" />
+              <span>
+                Comprar acesso completo por R${" "}
+                {precoNumerico.toFixed(2).replace(".", ",")}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Card Exclusivo do Professor: Código de Acesso & QR Code da Trilha Privada */}
+        {isPrivateTrail && isTeacherOrCreator && Boolean(effectiveCode) && (
+          <div className="w-full max-w-3xl mb-6 rounded-2xl border-2 border-amber-500/50 bg-gradient-to-br from-amber-500/10 via-[var(--bg-card)] to-violet-500/10 p-5 shadow-md space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
+                  <Key className="w-5 h-5 text-amber-500" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)]">
+                    Código de Acesso dos Alunos
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Visível apenas para você (professor/admin). Compartilhe para desbloquear esta trilha.
+                  </p>
+                </div>
+              </div>
+
+              <div className="px-4 py-2 rounded-xl bg-zinc-950 border-2 border-dashed border-amber-500">
+                <span className="font-mono text-lg sm:text-xl font-black tracking-[0.2em] text-amber-300">
+                  {effectiveCode}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleTeacherCopyCode}
+                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow transition cursor-pointer"
+              >
+                {teacherCodeCopied ? (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Código Copiado!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    <span>Copiar Código</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setQrModalVisible(true)}
+                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold shadow transition cursor-pointer"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>Ver QR Code para Sala de Aula</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Conteúdo Bloqueado (Trilha Paga OU Trilha Privada) */}
+        {!isUnlocked ? (
+          isPaidTrail && !isPurchased ? (
+            /* CARD DE CHECKOUT / TRILHA PAGA EXCLUSIVA (espelhando Mobile) */
+            <div
+              className="w-full max-w-2xl rounded-2xl border-2 border-[var(--border-color)] bg-[var(--bg-card)] shadow-2xl p-6 sm:p-8 text-center space-y-5"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-color)",
+              }}
+            >
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+                <CreditCard className="w-8 h-8 text-white" />
+              </div>
+
+              <div>
+                <span className="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-500 text-xs font-extrabold uppercase tracking-wider mb-2">
+                  Conteúdo Premium
+                </span>
+                <h3 className="text-2xl font-black text-[var(--text-primary)]">
+                  Trilha Paga Exclusiva
+                </h3>
+                <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-md mx-auto">
+                  Adquira esta trilha para liberar imediatamente todas as fases, modos de batalha RPG e quizzes interativos.
+                </p>
+              </div>
+
+              {/* Split de Transparência 85% / 15% */}
+              <div
+                className="rounded-2xl p-4 border border-[var(--border-color)] space-y-2.5 text-left"
+                style={{ backgroundColor: "var(--bg-input)" }}
+              >
+                <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
+                  <Percent className="w-4 h-4" />
+                  <span>Divisão Transparente de Valores da Compra</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                    <p className="text-[11px] font-bold text-[var(--text-secondary)]">
+                      Professor Autor (85%)
+                    </p>
+                    <p className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                      R$ {splitPagamento.valorProfessor.toFixed(2).replace(".", ",")}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30">
+                    <p className="text-[11px] font-bold text-[var(--text-secondary)]">
+                      Taxa EstudeMy (15%)
+                    </p>
+                    <p className="text-base font-black text-indigo-500">
+                      R$ {splitPagamento.valorEstudeMy.toFixed(2).replace(".", ",")}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  A maior parte da sua compra (85%) remunera diretamente o professor criador desta trilha.
+                </p>
+              </div>
+
+              {/* Opções de Pagamento PIX e Cartão */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPaymentMethod("PIX");
+                    setCheckoutModalVisible(true);
+                  }}
+                  className="flex items-center gap-3 p-3.5 rounded-xl border-2 border-teal-500/50 bg-[var(--bg-input)] hover:border-teal-400 hover:shadow-md transition cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-extrabold text-sm text-[var(--text-primary)]">
+                      Pagar com PIX
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Liberação imediata via QR Code
+                    </p>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-teal-500 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPaymentMethod("CARTAO");
+                    setCheckoutModalVisible(true);
+                  }}
+                  className="flex items-center gap-3 p-3.5 rounded-xl border-2 border-indigo-500/50 bg-[var(--bg-input)] hover:border-indigo-400 hover:shadow-md transition cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-extrabold text-sm text-[var(--text-primary)]">
+                      Cartão de Crédito
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Até 3x sem juros
+                    </p>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-indigo-500 shrink-0" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPaymentMethod("PIX");
+                  setCheckoutModalVisible(true);
+                }}
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-base shadow-lg transition cursor-pointer"
+              >
+                Comprar por R$ {precoNumerico.toFixed(2).replace(".", ",")}
+              </button>
+
+              {/* Divisor + Código de Cortesia / Acesso */}
+              <div className="pt-2 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 h-px bg-[var(--border-color)]" />
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Ou possui um código?
+                  </span>
+                  <div className="flex-1 h-px bg-[var(--border-color)]" />
+                </div>
+
+                {studentCodeError && (
+                  <div className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-500 text-xs font-bold">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{studentCodeError}</span>
+                  </div>
+                )}
+
+                <form
+                  onSubmit={handleStudentUnlockSubmit}
+                  className="flex flex-col sm:flex-row gap-2.5"
+                >
+                  <input
+                    type="text"
+                    value={studentCodeInput}
+                    onChange={(e) => {
+                      setStudentCodeInput(e.target.value.toUpperCase());
+                      setStudentCodeError(null);
+                    }}
+                    placeholder="Digite o código (ex: TRL-8K4M9Q)"
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] text-[var(--text-primary)] font-mono font-bold text-sm uppercase text-center sm:text-left focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  />
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-extrabold shadow transition cursor-pointer"
+                  >
+                    Liberar com Código
+                  </button>
+                </form>
+              </div>
+            </div>
+          ) : (
+            /* CARD DE TRILHA PRIVADA BLOQUEADA (espelhando Mobile) */
+            <div
+              className="w-full max-w-lg rounded-2xl border-2 border-violet-500/40 bg-[var(--bg-card)] shadow-2xl p-6 sm:p-8 text-center space-y-5"
+              style={{
+                backgroundColor: "var(--bg-card)",
+              }}
+            >
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-violet-600 flex items-center justify-center shadow-lg shadow-violet-600/30">
+                <Lock className="w-8 h-8 text-white" />
+              </div>
+
+              <div>
+                <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-500 text-xs font-extrabold uppercase tracking-wider mb-2">
+                  <Key className="w-3 h-3" /> Acesso Restrito
+                </span>
+                <h3 className="text-2xl font-black text-[var(--text-primary)]">
+                  Conteúdo Bloqueado
+                </h3>
+                <p className="text-sm text-[var(--text-secondary)] mt-1 leading-relaxed">
+                  Esta trilha é privada e requer o código exclusivo fornecido pelo seu professor para liberar as fases e batalhas.
+                </p>
+              </div>
+
+              {studentCodeError && (
+                <div className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-500 text-xs font-bold">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{studentCodeError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleStudentUnlockSubmit} className="space-y-3">
+                <input
+                  type="text"
+                  value={studentCodeInput}
+                  onChange={(e) => {
+                    setStudentCodeInput(e.target.value.toUpperCase());
+                    setStudentCodeError(null);
+                  }}
+                  placeholder="Ex: TRL-8K4M9Q"
+                  className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-color)] bg-[var(--bg-input)] text-[var(--text-primary)] font-mono text-lg font-black tracking-[0.2em] uppercase text-center focus:outline-none focus:border-violet-500"
+                />
+                <button
+                  type="submit"
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-sm shadow-lg transition cursor-pointer"
+                >
+                  <Key className="w-4 h-4" />
+                  <span>Desbloquear Trilha</span>
+                </button>
+              </form>
+            </div>
+          )
+        ) : (
+          <>
+            {/* Seletor dos 5 Modos de Jogo RPG */}
+            <div
+              className="w-full max-w-3xl mb-10 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-md p-4 transition-colors duration-300"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-color)",
+              }}
+            >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-purple-500" />
@@ -1013,6 +1511,8 @@ export default function Trilhas({ trilhaId }: TrilhasProps) {
           })}
         </div>
       )}
+          </>
+        )}
 
       {/* Botão voltar ao topo */}
       <AnimatePresence>
@@ -1044,6 +1544,45 @@ export default function Trilhas({ trilhaId }: TrilhasProps) {
         onClose={() => setMostrarGuia(false)}
         initialTab="trail"
       />
+
+      {/* Modal de QR Code da Trilha Privada */}
+      <QRCodeModal
+        visible={qrModalVisible}
+        onClose={() => setQrModalVisible(false)}
+        trilhaId={effectiveTrailId}
+        trilhaTitulo={trilha?.titulo}
+        codigoAcesso={effectiveCode}
+      />
+
+      {/* Modal de Checkout Seguro (PIX e Cartão) */}
+      {trilha && (
+        <CheckoutModal
+          visible={checkoutModalVisible}
+          onClose={() => setCheckoutModalVisible(false)}
+          trilha={{
+            _id: effectiveTrailId,
+            titulo: trilha.titulo || "Trilha EstudeMy",
+            materia: trilha.materia,
+            preco: precoNumerico,
+            criadoPor: trilha.criadoPor,
+            usuario: trilha.usuario,
+          }}
+          comprador={
+            currentUser
+              ? {
+                  id: currentUserId,
+                  nome: currentUser.nome,
+                  email: currentUser.email,
+                }
+              : null
+          }
+          initialMetodo={selectedPaymentMethod}
+          onSuccess={() => {
+            setIsPurchased(true);
+            setIsUnlocked(true);
+          }}
+        />
+      )}
     </div>
     </>
   );

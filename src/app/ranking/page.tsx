@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect } from "react";
+import React, { useLayoutEffect } from "react";
 import Topo from "@/app/components/Topo"; // Componente do topo/navegação
 import Footer from "@/app/components/Footer"; // Componente do rodapé
 import Ranking from "@/app/components/Ranking"; // Componente que exibe o ranking de usuários
@@ -11,15 +11,15 @@ import { useKeyboardNavigation } from "@/app/hooks/useAccessibility";
 export default function RankingPage() {
   const backgroundImage = useBackgroundImage("pages");
   useKeyboardNavigation();
-  
+
   useLayoutEffect(() => {
-    document.title = "Ranking - Estude.My";
+    document.title = "Hall da Fama - Estude.My";
   }, []);
 
   return (
-    <PageWrapper 
-      title="Ranking" 
-      description="Veja o ranking dos usuários com mais experiência e conquistas"
+    <PageWrapper
+      title="Ranking"
+      description="Veja o ranking dos heróis em Campanha, Contra o Tempo, Torre Infinita e Arena dos Mestres"
     >
       <div
         className="min-h-screen bg-cover bg-center bg-no-repeat"
@@ -29,17 +29,22 @@ export default function RankingPage() {
           backgroundAttachment: "local",
         }}
       >
-        <div className="relative z-10">
-          <div className="">
+        <div className="relative z-10 flex min-h-screen flex-col justify-between">
+          <div>
             <Topo />
 
-            <section className="flex items-center justify-center min-h-screen" aria-labelledby="ranking-title">
-              <h1 id="ranking-title" className="sr-only">Ranking de Usuários</h1>
+            <section
+              className="w-full py-4 sm:py-6"
+              aria-labelledby="ranking-title"
+            >
+              <h1 id="ranking-title" className="sr-only">
+                Hall da Fama - Ranking de Usuários
+              </h1>
               <Ranking />
             </section>
-
-            <Footer />
           </div>
+
+          <Footer />
         </div>
       </div>
     </PageWrapper>

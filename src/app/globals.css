@@ -313,6 +313,12 @@ html.dark,
    Prevenir oscilação do background
    Solução simplificada: scrollbar-gutter mantém layout estável
    =========================== */
+html,
+body {
+    overflow-x: clip;
+    max-width: 100%;
+}
+
 body {
     /* Reserva espaço para scrollbar, prevenindo layout shift */
     /* Quando scrollbar aparece/desaparece, o espaço já está reservado */
@@ -383,7 +389,6 @@ body {
 *:focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
-    border-radius: 2px;
 }
 
 /* Remover outline apenas quando usando mouse */
@@ -623,4 +628,68 @@ header:focus-visible,
 footer:focus-visible {
     outline: 2px dashed var(--ring);
     outline-offset: 4px;
+}
+
+/* ===========================
+   Restaurar utilitários Tailwind rounded-* em botões
+   (Bootstrap reboot sem @layer força `button { border-radius: 0 }` acima de @layer utilities)
+   =========================== */
+button.rounded-none,
+input[type="button"].rounded-none,
+input[type="submit"].rounded-none {
+    border-radius: 0px;
+}
+
+button.rounded-xs,
+input[type="button"].rounded-xs,
+input[type="submit"].rounded-xs {
+    border-radius: 0.125rem;
+}
+
+button.rounded-sm,
+input[type="button"].rounded-sm,
+input[type="submit"].rounded-sm {
+    border-radius: 0.25rem;
+}
+
+button.rounded,
+input[type="button"].rounded,
+input[type="submit"].rounded {
+    border-radius: 0.25rem;
+}
+
+button.rounded-md,
+input[type="button"].rounded-md,
+input[type="submit"].rounded-md {
+    border-radius: 0.375rem;
+}
+
+button.rounded-lg,
+input[type="button"].rounded-lg,
+input[type="submit"].rounded-lg {
+    border-radius: 0.5rem;
+}
+
+button.rounded-xl,
+input[type="button"].rounded-xl,
+input[type="submit"].rounded-xl {
+    border-radius: 0.75rem;
+}
+
+button.rounded-2xl,
+input[type="button"].rounded-2xl,
+input[type="submit"].rounded-2xl {
+    border-radius: 1rem;
+}
+
+button.rounded-3xl,
+input[type="button"].rounded-3xl,
+input[type="submit"].rounded-3xl {
+    border-radius: 1.5rem;
+}
+
+button.rounded-full,
+input[type="button"].rounded-full,
+input[type="submit"].rounded-full {
+    border-radius: 9999px;
 }
