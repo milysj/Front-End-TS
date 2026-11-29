@@ -220,14 +220,14 @@ function BuscaContent() {
                     />
                     <button
                       type="submit"
-                      className="w-full md:w-auto bg-blue-600 text-white px-6 py-2 hover:bg-blue-700 dark:hover:bg-blue-500 transition rounded-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="w-full md:w-auto bg-indigo-600 text-white px-6 py-2.5 font-bold hover:bg-indigo-500 transition rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                       aria-label={t("common.search") || "Buscar trilhas"}
                     >
                       {t("common.search") || "Buscar"}
                     </button>
                   </div>
                   {/* Filtro de matéria */}
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <label
                       htmlFor="materia-filtro"
                       className="text-sm font-medium text-[var(--text-primary)] whitespace-nowrap"
@@ -238,13 +238,11 @@ function BuscaContent() {
                       id="materia-filtro"
                       value={materiaFiltro}
                       onChange={handleMateriaChange}
-                      className="flex-1 px-4 py-2 border border-[var(--border-color)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="w-full sm:w-56 px-4 py-2 border border-[var(--border-color)] rounded-xl bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                       style={{
                         backgroundColor: "var(--bg-input)",
                         color: "var(--text-primary)",
                         borderColor: "var(--border-color)",
-                        maxWidth: "200px",
-                        minWidth: "200px",
                       }}
                       aria-label="Filtrar por matéria"
                     >

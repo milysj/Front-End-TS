@@ -557,13 +557,15 @@ a:focus-visible {
     border-radius: 2px;
 }
 
-/* Melhorar contraste para elementos interativos */
-button,
-[role="button"],
-input[type="submit"],
-input[type="button"] {
-    min-height: 44px;
-    min-width: 44px;
+/* Melhorar contraste para elementos interativos (em @layer base para não sobrescrever utilitários Tailwind min-w/min-h) */
+@layer base {
+    button,
+    [role="button"],
+    input[type="submit"],
+    input[type="button"] {
+        min-height: 44px;
+        min-width: 44px;
+    }
 }
 
 /* Área de foco maior para elementos pequenos */

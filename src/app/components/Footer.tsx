@@ -3,7 +3,7 @@ import packageJson from '../../../package.json';
 const Footer = () => {
     return (
         <footer
-            className="bg-[var(--bg-card)] text-[var(--text-primary)] py-6 mt-8 align-bottom border-t border-[var(--border-color)] transition-colors duration-300"
+            className="bg-[var(--bg-card)] text-[var(--text-primary)] pt-6 pb-24 lg:pb-6 mt-8 align-bottom border-t border-[var(--border-color)] transition-colors duration-300"
             style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--border-color)' }}
             role="contentinfo"
             aria-label="Rodapé do site"

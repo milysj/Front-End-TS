@@ -68,7 +68,7 @@ export default function PrivateTrailUnlockModal({
     <AnimatePresence>
       {visible && trilha && (
         <div
-          className="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[1200] flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Desbloquear Trilha Privada"
@@ -82,11 +82,11 @@ export default function PrivateTrailUnlockModal({
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 16 }}
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 16 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: "spring", stiffness: 320, damping: 26 }}
-            className="relative z-10 w-full max-w-md rounded-2xl bg-[var(--bg-card)] border-2 border-[var(--border-color)] shadow-2xl p-6 text-center"
+            className="relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-[var(--bg-card)] border-2 border-b-0 sm:border-b-2 border-[var(--border-color)] shadow-2xl p-5 sm:p-6 text-center"
             style={{
               backgroundColor: "var(--bg-card)",
               borderColor: "var(--border-color)",

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef, useLayoutEffect, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   BookText,
   ArrowUp,
@@ -27,8 +27,9 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
+  Clock,
 } from "lucide-react";
-import { motion, AnimatePresence, useAnimation } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import SplashScreen from "@/app/components/game/SplashScreen";
 import GameGuideModal from "@/app/components/game/GameGuideModal";
 import QRCodeModal from "@/app/components/trilha/QRCodeModal";
@@ -154,25 +155,24 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
   const [trilha, setTrilha] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [tooltipIndex, setTooltipIndex] = useState<number | null>(null);
-  const [characterPos, setCharacterPos] = useState({ x: 0, y: 0 });
-  const [characterFacingRight, setCharacterFacingRight] = useState(true);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [trilhaSalva, setTrilhaSalva] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [progressoFases, setProgressoFases] = useState<Map<string, boolean>>(new Map());
-  const [personagemUsuario, setPersonagemUsuario] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<{
     _id?: string;
     id?: string;
     nome?: string;
     email?: string;
     tipoUsuario?: string;
+    personagem?: string;
   } | null>(null);
   const [mostrarSplash, setMostrarSplash] = useState(false);
-  const [urlParaRedirecionar, setUrlParaRedirecionar] = useState<string | null>(null);
+  const [urlParaRedirecionar] = useState<string | null>(null);
   const [mostrarNPS, setMostrarNPS] = useState(false);
   const [mostrarGuia, setMostrarGuia] = useState(false);
   const [selectedMode, setSelectedMode] = useState<GameModeId>("campanha");
+  const [towerFloor, setTowerFloor] = useState<number>(1);
   const [towerRecord, setTowerRecord] = useState<number>(1);
   const [speedrunConcluidas, setSpeedrunConcluidas] = useState<string[]>([]);
   const [bossRushConcluidas, setBossRushConcluidas] = useState<string[]>([]);
@@ -190,6 +190,11 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
   useEffect(() => {
     if (typeof window === "undefined" || !window.localStorage) return;
     try {
+      const floor = parseInt(
+        window.sessionStorage?.getItem("estudemy_tower_floor") || "1",
+        10
+      );
+      if (!isNaN(floor) && floor > 0) setTowerFloor(floor);
       const rec = parseInt(localStorage.getItem("estudemy_tower_record") || "1", 10);
       if (!isNaN(rec) && rec > 0) setTowerRecord(rec);
       const tid = trilhaId || trilha?._id;
@@ -210,23 +215,59 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
     }
   }, [trilhaId, trilha?._id, selectedMode]);
 
-  const handleIniciarModo = (modo: GameModeId) => {
+  const handleIniciarModo = (
+    modo: GameModeId,
+    customFaseId?: string,
+    customPhaseIndex?: number
+  ) => {
     const tid = trilhaId || trilha?._id || "";
     let targetPhase = 0;
-    let targetFase = "";
+    let targetFase = customFaseId || "";
 
-    if (modo === "boss_rush") {
-      const idx = fases.findIndex((f) => !bossRushConcluidas.includes(f._id));
-      targetPhase = idx >= 0 ? idx % 4 : 0;
-      targetFase = fases[targetPhase]?._id || `boss_fase_${targetPhase + 1}`;
+    if (modo === "mundo_aberto") {
+      targetFase = customFaseId || `mundo_aberto_${tid || "livre"}`;
+      targetPhase = 0;
+    } else if (modo === "boss_rush") {
+      const firstUncompletedIdx = fases.findIndex(
+        (f) => !bossRushConcluidas.includes(f._id)
+      );
+      const safeBossIdx =
+        customPhaseIndex !== undefined
+          ? customPhaseIndex
+          : firstUncompletedIdx >= 0
+          ? firstUncompletedIdx % 4
+          : 0;
+      targetPhase = safeBossIdx;
+      targetFase =
+        customFaseId || fases[safeBossIdx]?._id || `boss_fase_${safeBossIdx + 1}`;
     } else if (modo === "speedrun") {
-      const idx = fases.findIndex((f) => !speedrunConcluidas.includes(f._id));
-      targetPhase = idx >= 0 ? idx % 4 : 0;
-      targetFase = fases[targetPhase]?._id || (tid ? `trilha_${tid}` : "speedrun_1");
+      const firstUncompletedIdx = fases.findIndex(
+        (f) => !speedrunConcluidas.includes(f._id)
+      );
+      const safeIdx =
+        customPhaseIndex !== undefined
+          ? customPhaseIndex
+          : firstUncompletedIdx >= 0
+          ? firstUncompletedIdx % 4
+          : 0;
+      targetPhase = safeIdx;
+      targetFase =
+        customFaseId ||
+        fases[safeIdx]?._id ||
+        (tid ? `trilha_${tid}` : `speedrun_${safeIdx + 1}`);
     } else {
       const idx = fases.findIndex((f) => !progressoFases.get(f._id));
-      targetPhase = idx >= 0 ? idx % 4 : 0;
-      targetFase = fases[targetPhase]?._id || (tid ? `trilha_${tid}` : "fase_1");
+      const safeIdx =
+        customPhaseIndex !== undefined
+          ? customPhaseIndex
+          : idx >= 0
+          ? idx % 4
+          : 0;
+      targetPhase = safeIdx;
+      targetFase =
+        customFaseId ||
+        fases[safeIdx]?._id ||
+        (tid ? `trilha_${tid}` : "fase_1");
     }
 
     const params = new URLSearchParams();
@@ -237,18 +278,12 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
     window.location.href = `/game?${params.toString()}`;
   };
 
-  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const tracksRef = useRef<HTMLDivElement | null>(null);
-  const characterRef = useRef<HTMLDivElement | null>(null);
-
-  const controls = useAnimation();
-
-  // Carregar personagem do usuário
+  // Carregar dados do usuário atual
   useEffect(() => {
     let isMounted = true;
     const abortController = new AbortController();
 
-    const carregarPersonagem = async () => {
+    const carregarUsuario = async () => {
       try {
         const userRes = await apiClient.get(
           API_ENDPOINTS.USERS.ME,
@@ -259,18 +294,15 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
 
         if (isMounted && userRes.data) {
           setCurrentUser(userRes.data);
-          if (userRes.data?.personagem) {
-            setPersonagemUsuario(userRes.data.personagem);
-          }
         }
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
         if (!isMounted) return;
-        console.error("Erro ao carregar personagem do usuário:", error);
+        console.error("Erro ao carregar dados do usuário:", error);
       }
     };
 
-    carregarPersonagem();
+    carregarUsuario();
 
     return () => {
       isMounted = false;
@@ -493,93 +525,6 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
     };
   }, [trilhaId]);
 
-  // Função para mover o personagem
-  const moveCharacter = async (index: number) => {
-    if (fases.length === 0) return;
-
-    const btn = buttonRefs.current[index];
-    const container = tracksRef.current;
-    if (!btn || !container) return;
-
-    const btnRect = btn.getBoundingClientRect();
-    const containerRect = container.getBoundingClientRect();
-    const charRect = characterRef.current?.getBoundingClientRect();
-
-    const charW = charRect?.width ?? 40;
-    const charH = charRect?.height ?? 40;
-
-    const isLeft = index % 2 === 0;
-    const margin = 6;
-
-    // Virar personagem para o lado correto
-    setCharacterFacingRight(!isLeft);
-
-    const btnLeftRel = btnRect.left - containerRect.left;
-    const btnRightRel = btnRect.right - containerRect.left;
-    const btnTopRel = btnRect.top - containerRect.top;
-
-    const x = isLeft ? btnLeftRel - charW - margin : btnRightRel + margin;
-    const y = btnTopRel + btnRect.height / 2 - charH / 2;
-
-    // animação de pulo antes de mover
-    await controls.start({
-      y: characterPos.y - 20,
-      transition: { duration: 0.15 },
-    });
-    await controls.start({
-      x,
-      y,
-      transition: { type: "spring", stiffness: 200, damping: 20 },
-    });
-    setCharacterPos({ x, y });
-  };
-
-  // Posição inicial: mover para a primeira fase quando fases carregarem
-  useLayoutEffect(() => {
-    if (fases.length > 0) {
-      // Mover imediatamente para a primeira fase enquanto espera o progresso
-      moveCharacter(0);
-    }
-  }, [fases.length]);
-
-  // Atualizar posição quando o progresso for carregado
-  useEffect(() => {
-    if (fases.length === 0) return;
-
-    // Usar requestAnimationFrame para garantir que o DOM está atualizado
-    const rafId = requestAnimationFrame(() => {
-      // Aguardar um pouco para garantir que os botões estão renderizados
-      setTimeout(async () => {
-        // Se tem progresso carregado, calcular baseado nele
-        if (progressoFases.size > 0) {
-          // Encontrar a última fase concluída em sequência
-          let ultimaFaseConcluidaIndex = -1;
-          
-          for (let i = 0; i < fases.length; i++) {
-            const faseCompletada = progressoFases.get(fases[i]._id);
-            if (faseCompletada) {
-              ultimaFaseConcluidaIndex = i;
-            } else {
-              // Se encontrou uma fase não concluída, para aqui
-              break;
-            }
-          }
-          
-          // Mover para a próxima fase disponível (última concluída + 1)
-          const faseAtualIndex = ultimaFaseConcluidaIndex + 1;
-          
-          // Se todas as fases foram concluídas, ficar na última
-          const indexFinal = faseAtualIndex >= fases.length ? fases.length - 1 : faseAtualIndex;
-          
-          await moveCharacter(indexFinal);
-        }
-        // Se não tem progresso, já está na primeira fase (movido pelo useLayoutEffect)
-      }, 50); // Delay reduzido para resposta mais rápida
-    });
-    
-    return () => cancelAnimationFrame(rafId);
-  }, [progressoFases.size, fases.length]);
-
   // Mostrar botão voltar ao topo
   useEffect(() => {
     const handleScroll = () => {
@@ -635,7 +580,6 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
 
   const handleButtonClick = (index: number) => {
     setTooltipIndex(index);
-    moveCharacter(index);
   };
 
   const handleStart = async (faseId: string) => {
@@ -781,15 +725,36 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Função para obter a imagem do personagem
-  const getPersonagemImage = (personagem: string | null) => {
-    if (!personagem) return "/img/personagem.png"; // Default
-    const personagemLower = personagem.toLowerCase();
-    if (personagemLower === "guerreiro") return "/img/guerreiro.png";
-    if (personagemLower === "mago") return "/img/mago.png";
-    if (personagemLower === "samurai") return "/img/samurai.png";
-    return "/img/personagem.png"; // Default
+  const getSelectedHeroPortrait = (personagem?: string | null): string => {
+    const raw =
+      personagem ||
+      (typeof window !== "undefined"
+        ? localStorage.getItem("estudemy_selected_hero") || ""
+        : "");
+    const normalized = raw.toLowerCase().trim();
+    if (
+      normalized.includes("mago") ||
+      normalized.includes("valerius") ||
+      normalized.includes("arcano")
+    ) {
+      return "/img/heroi_mago.png";
+    }
+    if (
+      normalized.includes("guerreiro") ||
+      normalized.includes("boran") ||
+      normalized.includes("cavaleiro")
+    ) {
+      return "/img/heroi_guerreiro.png";
+    }
+    return "/img/heroi_samurai.png";
   };
+
+  const selectedHeroPortrait = getSelectedHeroPortrait(currentUser?.personagem);
+  const activeCampanhaFaseId = (() => {
+    if (fases.length === 0) return null;
+    const firstPending = fases.find((f) => !progressoFases.get(f._id));
+    return firstPending ? firstPending._id : fases[fases.length - 1]._id;
+  })();
 
   // Avalia privacidade, pagamento e desbloqueio automático via ?code=
   const isPrivateTrail = isTrilhaPrivada(trilha);
@@ -1046,8 +1011,8 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
                 </div>
               </div>
 
-              <div className="px-4 py-2 rounded-xl bg-zinc-950 border-2 border-dashed border-amber-500">
-                <span className="font-mono text-lg sm:text-xl font-black tracking-[0.2em] text-amber-300">
+              <div className="w-full sm:w-auto text-center px-4 py-2 rounded-xl bg-zinc-950 border-2 border-dashed border-amber-500">
+                <span className="font-mono text-base sm:text-xl font-black tracking-[0.14em] sm:tracking-[0.2em] text-amber-300">
                   {effectiveCode}
                 </span>
               </div>
@@ -1297,220 +1262,809 @@ export default function Trilhas({ trilhaId, accessCode }: TrilhasProps) {
           <>
             {/* Seletor dos 5 Modos de Jogo RPG */}
             <div
-              className="w-full max-w-3xl mb-10 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-md p-4 transition-colors duration-300"
+              className="w-full max-w-3xl mb-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-md p-4 transition-colors duration-300"
               style={{
                 backgroundColor: "var(--bg-card)",
                 borderColor: "var(--border-color)",
               }}
             >
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-purple-500" />
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
-              Modos de Jogo RPG (Engine V4)
-            </span>
-          </div>
-          {selectedMode === "sobrevivencia" && (
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400">
-              Recorde: Andar {towerRecord}
-            </span>
-          )}
-          {selectedMode === "boss_rush" && (
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400">
-              Chefões derrotados: {bossRushConcluidas.length}/4
-            </span>
-          )}
-          {selectedMode === "speedrun" && (
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400">
-              Fases Speedrun: {speedrunConcluidas.length}
-            </span>
-          )}
-        </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-purple-500" />
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Modos de Jogo RPG (Engine V4)
+                  </span>
+                </div>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-400">
+                  {GAME_MODES_CONFIG[selectedMode].xpMultiplier > 0
+                    ? `${GAME_MODES_CONFIG[selectedMode].xpMultiplier.toFixed(1)}x XP`
+                    : "Modo Livre"}
+                </span>
+              </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-3">
-          {(
-            [
-              { id: "campanha" as GameModeId, label: "Campanha", icon: Swords },
-              { id: "sobrevivencia" as GameModeId, label: "Torre", icon: Shield },
-              { id: "boss_rush" as GameModeId, label: "Boss Rush", icon: Trophy },
-              { id: "speedrun" as GameModeId, label: "Speedrun", icon: Zap },
-              { id: "mundo_aberto" as GameModeId, label: "Mundo Aberto", icon: Compass },
-            ]
-          ).map((modeItem) => {
-            const Icon = modeItem.icon;
-            const active = selectedMode === modeItem.id;
-            return (
-              <button
-                key={modeItem.id}
-                type="button"
-                onClick={() => setSelectedMode(modeItem.id)}
-                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  active
-                    ? "bg-blue-600 text-white border-blue-500 shadow-md scale-[1.02]"
-                    : "bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-blue-400"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{modeItem.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)]"
-          style={{ backgroundColor: "var(--bg-input)", borderColor: "var(--border-color)" }}
-        >
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-bold text-sm text-[var(--text-primary)]">
-                {GAME_MODES_CONFIG[selectedMode].name}
-              </p>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400">
-                {GAME_MODES_CONFIG[selectedMode].xpMultiplier > 0
-                  ? `${GAME_MODES_CONFIG[selectedMode].xpMultiplier.toFixed(1)}x XP`
-                  : "Modo Livre"}
-              </span>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              {GAME_MODES_CONFIG[selectedMode].description}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleIniciarModo(selectedMode)}
-            className="shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5 fill-white" />
-            <span>Jogar {selectedMode === "mundo_aberto" ? "Mundo Aberto" : "Agora"}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Trilhas */}
-      {fases.length === 0 ? (
-        <div className="bg-[var(--bg-card)] rounded-lg shadow-lg p-8 max-w-md text-center border border-[var(--border-color)] transition-colors duration-300" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
-          <p className="text-lg text-[var(--text-primary)]">
-            {t("trail.noPhases")}
-          </p>
-          <p className="text-sm text-[var(--text-secondary)] mt-2">
-            {t("trail.phasesWillAppear")}
-          </p>
-        </div>
-      ) : (
-        <div
-          ref={tracksRef}
-          className="relative w-full max-w-3xl flex flex-col items-center gap-12 px-6"
-        >
-          {/* Personagem */}
-          <motion.div
-            ref={characterRef}
-            animate={controls}
-            initial={characterPos}
-            className="absolute z-50 pointer-events-none"
-            style={{
-              left: 0,
-              top: 0,
-              transform: characterFacingRight ? "scaleX(1)" : "scaleX(-1)",
-            }}
-          >
-            <img
-              src={getPersonagemImage(personagemUsuario)}
-              alt={personagemUsuario || "Personagem"}
-              className="w-12 h-12 object-contain"
-            />
-          </motion.div>
-
-          {/* Overlay */}
-          <AnimatePresence>
-            {tooltipIndex !== null && !mostrarSplash && (
-              <motion.div
-                key="overlay"
-                className="fixed inset-0 bg-black/30 z-40"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setTooltipIndex(null)}
-              />
-            )}
-          </AnimatePresence>
-
-          {fases.map((fase, index) => {
-            // Lógica de bloqueio progressivo:
-            // - A primeira fase (index 0) sempre está desbloqueada
-            // - Uma fase só é desbloqueada se a fase anterior estiver concluída
-            const faseAnterior = index > 0 ? fases[index - 1] : null;
-            const faseAnteriorCompletada = faseAnterior 
-              ? progressoFases.get(faseAnterior._id) || false
-              : true; // Se não há fase anterior, considera como concluída (desbloqueia a primeira)
-            
-            const isLocked = index > 0 && !faseAnteriorCompletada;
-            const isCompletada = progressoFases.get(fase._id) || false;
-            const isLeft = index % 2 === 0;
-
-            return (
-              <div
-                key={fase._id}
-                className={`w-full flex items-center ${
-                  isLeft ? "justify-start pl-56" : "justify-end pr-56"
-                }`}
-              >
-                <div className="relative flex flex-col items-center">
-                  <div className="relative">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                {(
+                  [
+                    {
+                      id: "campanha" as GameModeId,
+                      label: "Campanha",
+                      icon: Swords,
+                      activeCls:
+                        "bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30",
+                    },
+                    {
+                      id: "sobrevivencia" as GameModeId,
+                      label: "Torre Infinita",
+                      icon: Shield,
+                      activeCls:
+                        "bg-purple-600 text-white border-purple-500 shadow-md shadow-purple-600/30",
+                    },
+                    {
+                      id: "boss_rush" as GameModeId,
+                      label: "Boss Rush",
+                      icon: Trophy,
+                      activeCls:
+                        "bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-600/30",
+                    },
+                    {
+                      id: "speedrun" as GameModeId,
+                      label: "Contra o Tempo",
+                      icon: Zap,
+                      activeCls:
+                        "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/30",
+                    },
+                    {
+                      id: "mundo_aberto" as GameModeId,
+                      label: "Mundo Aberto",
+                      icon: Compass,
+                      activeCls:
+                        "bg-sky-600 text-white border-sky-500 shadow-md shadow-sky-600/30",
+                    },
+                  ]
+                ).map((modeItem) => {
+                  const Icon = modeItem.icon;
+                  const active = selectedMode === modeItem.id;
+                  return (
                     <button
-                      ref={(el) => {
-                        buttonRefs.current[index] = el;
+                      key={modeItem.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedMode(modeItem.id);
+                        setTooltipIndex(null);
                       }}
-                      onClick={() => handleButtonClick(index)}
-                      className={`w-20 h-20 shadow-[0_6px_0px_rgba(0,0,0,0.2)] flex items-center justify-center text-2xl font-bold rounded-circle
-                        transform active:translate-y-1 active:shadow-[0_2px_0px_rgba(0,0,0,0.3)]
-                        transition-all duration-150 ${
-                          isLocked
-                            ? "bg-[var(--bg-input)] text-[var(--text-muted)] opacity-50 cursor-pointer border-2 border-[var(--border-color)]"
-                            : isCompletada
-                            ? "bg-green-500 dark:bg-green-600 text-yellow-300 dark:text-yellow-200 hover:scale-105 ring-2 ring-green-300 dark:ring-green-400"
-                            : "bg-blue-500 dark:bg-blue-600 text-yellow-300 dark:text-yellow-200 hover:scale-105 border-2 border-blue-400 dark:border-blue-500"
-                        }`}
-                      style={isLocked ? { backgroundColor: 'var(--bg-input)', borderColor: 'var(--border-color)' } : {}}
-                      title={isCompletada ? "Fase concluída ✓" : isLocked ? "Fase bloqueada" : "Fase disponível"}
+                      className={`w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold border-2 transition-all cursor-pointer whitespace-nowrap ${
+                        modeItem.id === "mundo_aberto" ? "col-span-2 sm:col-span-1" : ""
+                      } ${
+                        active
+                          ? `${modeItem.activeCls} scale-[1.02]`
+                          : "bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-indigo-400"
+                      }`}
                     >
-                      {isCompletada ? "✓" : "★"}
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{modeItem.label}</span>
                     </button>
-                    {/* Badge indicando tipo de fase */}
-                    {!isLocked && (
-                      <div 
-                        className="absolute -top-2 -right-2 bg-[var(--bg-card)] rounded-full p-1 border border-[var(--border-color)] shadow-lg" 
-                        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
-                        title={fase.perguntas && fase.perguntas.length > 0 ? "Fase com Quiz" : fase.conteudo || fase.tipo === "conteudo" ? "Fase com Conteúdo" : ""}
-                      >
-                        {fase.perguntas && fase.perguntas.length > 0 ? (
-                          <HelpCircle size={14} className="text-purple-400 dark:text-purple-300" />
-                        ) : fase.conteudo || fase.tipo === "conteudo" ? (
-                          <BookOpen size={14} className="text-blue-400 dark:text-blue-300" />
-                        ) : null}
-                      </div>
-                    )}
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* ================================================================= */}
+            {/* TRILHA ESPECÍFICA DE CADA MODO DE JOGO (ESPELHANDO O MOBILE)      */}
+            {/* ================================================================= */}
+
+            {/* MODO 1: CAMPANHA (Jornada de Aprendizado — sem bonequinho) */}
+            {selectedMode === "campanha" && (
+              <div className="w-full max-w-3xl space-y-5">
+                <div
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm"
+                  style={{
+                    backgroundColor: "var(--bg-card)",
+                    borderColor: "var(--border-color)",
+                  }}
+                >
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
+                      Jornada de Aprendizado
+                    </h3>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {GAME_MODES_CONFIG.campanha.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleIniciarModo("campanha")}
+                    className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-extrabold text-xs shadow-md transition cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-white" />
+                    <span>Continuar Campanha</span>
+                  </button>
+                </div>
+
+                {fases.length === 0 ? (
+                  <div
+                    className="bg-[var(--bg-card)] rounded-2xl shadow-lg p-8 max-w-md mx-auto text-center border border-[var(--border-color)] transition-colors duration-300"
+                    style={{
+                      backgroundColor: "var(--bg-card)",
+                      borderColor: "var(--border-color)",
+                    }}
+                  >
+                    <p className="text-lg font-bold text-[var(--text-primary)]">
+                      {t("trail.noPhases")}
+                    </p>
+                    <p className="text-sm text-[var(--text-secondary)] mt-2">
+                      {t("trail.phasesWillAppear")}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="relative w-full flex flex-col items-center gap-10 py-4 px-2">
+                    {/* Overlay do Tooltip */}
+                    <AnimatePresence>
+                      {tooltipIndex !== null && !mostrarSplash && (
+                        <motion.div
+                          key="overlay"
+                          className="fixed inset-0 bg-black/30 z-40"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          onClick={() => setTooltipIndex(null)}
+                        />
+                      )}
+                    </AnimatePresence>
+
+                    {fases.map((fase, index) => {
+                      const faseAnterior = index > 0 ? fases[index - 1] : null;
+                      const faseAnteriorCompletada = faseAnterior
+                        ? progressoFases.get(faseAnterior._id) || false
+                        : true;
+
+                      const isLocked = index > 0 && !faseAnteriorCompletada;
+                      const isCompletada = progressoFases.get(fase._id) || false;
+                      const isActivePhase = activeCampanhaFaseId === fase._id;
+                      const mod = index % 4;
+                      const zigZagOffset =
+                        mod === 1
+                          ? "-translate-x-10 sm:-translate-x-24"
+                          : mod === 3
+                          ? "translate-x-10 sm:translate-x-24"
+                          : "translate-x-0";
+
+                      return (
+                        <div
+                          key={fase._id}
+                          className={`relative flex flex-col items-center transition-transform ${zigZagOffset} ${
+                            isActivePhase ? "mt-10" : ""
+                          }`}
+                        >
+                          {/* Avatar do Herói Selecionado sobre a fase ativa (padrão Mobile) */}
+                          {isActivePhase && (
+                            <motion.div
+                              animate={{ y: [0, -6, 0] }}
+                              transition={{
+                                duration: 2.2,
+                                repeat: Infinity,
+                                ease: "easeInOut",
+                              }}
+                              className="flex flex-col items-center mb-1.5 pointer-events-none select-none"
+                            >
+                              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden border-[3px] border-amber-400 bg-slate-900 shadow-[0_0_20px_rgba(251,191,36,0.55)]">
+                                <img
+                                  src={selectedHeroPortrait}
+                                  alt={currentUser?.personagem || "Seu Herói"}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                              <div className="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[9px] border-t-amber-400 -mt-[1px]" />
+                            </motion.div>
+                          )}
+
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() => handleButtonClick(index)}
+                              className={`w-20 h-20 shadow-[0_6px_0px_rgba(0,0,0,0.3)] flex items-center justify-center text-2xl font-bold rounded-full
+                                transform active:translate-y-1 active:shadow-[0_2px_0px_rgba(0,0,0,0.35)]
+                                transition-all duration-150 cursor-pointer ${
+                                  isLocked
+                                    ? "bg-[var(--bg-input)] text-[var(--text-muted)] opacity-60 border-2 border-[var(--border-color)]"
+                                    : isCompletada
+                                    ? "bg-emerald-500 dark:bg-emerald-600 text-white hover:scale-105 ring-4 ring-emerald-400/30 border-2 border-emerald-400"
+                                    : "bg-indigo-600 text-yellow-300 hover:scale-105 ring-4 ring-indigo-500/30 border-2 border-indigo-400"
+                                }`}
+                              style={
+                                isLocked
+                                  ? {
+                                      backgroundColor: "var(--bg-input)",
+                                      borderColor: "var(--border-color)",
+                                    }
+                                  : {}
+                              }
+                              title={
+                                isCompletada
+                                  ? "Fase concluída ✓"
+                                  : isLocked
+                                  ? "Fase bloqueada"
+                                  : "Fase disponível"
+                              }
+                            >
+                              {isCompletada ? (
+                                <Check className="w-8 h-8 stroke-[3]" />
+                              ) : isLocked ? (
+                                <Lock className="w-7 h-7" />
+                              ) : (
+                                "★"
+                              )}
+                            </button>
+
+                            {/* Badge indicando tipo de fase */}
+                            {!isLocked && (
+                              <div
+                                className="absolute -top-2 -right-2 bg-[var(--bg-card)] rounded-full p-1.5 border border-[var(--border-color)] shadow-lg"
+                                style={{
+                                  backgroundColor: "var(--bg-card)",
+                                  borderColor: "var(--border-color)",
+                                }}
+                                title={
+                                  fase.perguntas && fase.perguntas.length > 0
+                                    ? "Fase com Quiz"
+                                    : fase.conteudo || fase.tipo === "conteudo"
+                                    ? "Fase com Conteúdo"
+                                    : ""
+                                }
+                              >
+                                {fase.perguntas && fase.perguntas.length > 0 ? (
+                                  <HelpCircle
+                                    size={14}
+                                    className="text-purple-400 dark:text-purple-300"
+                                  />
+                                ) : fase.conteudo || fase.tipo === "conteudo" ? (
+                                  <BookOpen
+                                    size={14}
+                                    className="text-blue-400 dark:text-blue-300"
+                                  />
+                                ) : null}
+                              </div>
+                            )}
+                          </div>
+
+                          <span
+                            className={`mt-2.5 text-xs sm:text-sm font-extrabold text-center max-w-[180px] leading-snug px-2.5 py-1 rounded-lg bg-[var(--bg-card)]/85 border border-[var(--border-color)] shadow-sm ${
+                              isLocked
+                                ? "text-[var(--text-muted)]"
+                                : "text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {fase.titulo}
+                          </span>
+
+                          {tooltipIndex === index && !mostrarSplash && (
+                            <TooltipDescricao
+                              fase={fase}
+                              onStart={() => handleStart(fase._id)}
+                              isLocked={isLocked}
+                              isCompletada={isCompletada}
+                              mensagemBloqueio={
+                                isLocked && faseAnterior
+                                  ? `Complete a fase anterior "${faseAnterior.titulo}" para desbloquear`
+                                  : undefined
+                              }
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* MODO 2: TORRE INFINITA (Torre do Saber — Escalada Vertical de 10 Andares) */}
+            {selectedMode === "sobrevivencia" && (
+              <div className="w-full max-w-3xl space-y-5">
+                <div className="rounded-2xl border-2 border-purple-500/60 bg-purple-950/35 backdrop-blur-md p-5 shadow-lg space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-purple-600 flex items-center justify-center shadow-lg shadow-purple-600/30 shrink-0">
+                      <Shield className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg sm:text-xl font-black text-[var(--text-primary)] tracking-tight">
+                        TORRE DO SABER
+                      </h3>
+                      <p className="text-xs font-extrabold text-purple-400">
+                        Desafio Vertical da Torre Infinita
+                      </p>
+                    </div>
                   </div>
 
-                  {tooltipIndex === index && !mostrarSplash && (
-                    <TooltipDescricao
-                      fase={fase}
-                      onStart={() => handleStart(fase._id)}
-                      isLocked={isLocked}
-                      isCompletada={isCompletada}
-                      mensagemBloqueio={
-                        isLocked && faseAnterior
-                          ? `Complete a fase anterior "${faseAnterior.titulo}" para desbloquear`
-                          : undefined
-                      }
-                    />
-                  )}
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    💀{" "}
+                    <strong className="text-rose-400 font-black">
+                      REGRA DA MORTE:
+                    </strong>{" "}
+                    A cada inimigo derrotado você sobe um degrau na torre. Se você morrer em qualquer andar,{" "}
+                    <strong className="text-rose-400">
+                      volta tudo para o Andar 1
+                    </strong>
+                    !
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div
+                      className="rounded-xl p-3 border border-[var(--border-color)] text-center"
+                      style={{ backgroundColor: "var(--bg-card)" }}
+                    >
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
+                        Andar Atual
+                      </p>
+                      <p className="text-lg sm:text-xl font-black text-amber-400">
+                        {towerFloor}º ANDAR
+                      </p>
+                    </div>
+                    <div
+                      className="rounded-xl p-3 border border-[var(--border-color)] text-center"
+                      style={{ backgroundColor: "var(--bg-card)" }}
+                    >
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
+                        Melhor Recorde
+                      </p>
+                      <p className="text-lg sm:text-xl font-black text-emerald-400">
+                        {Math.max(towerFloor, towerRecord)}º ANDAR
+                      </p>
+                    </div>
+                  </div>
                 </div>
+
+                {/* Degraus da Torre (10 ao 1, igual ao Mobile) */}
+                <div className="space-y-2.5">
+                  {[
+                    { floor: 10, name: "Mestre do Vazio Supremo", title: "Chefe Final da Torre", icon: "👑", color: "#E11D48" },
+                    { floor: 9, name: "Guardião da Meia-Noite", title: "Cavaleiro Espectral", icon: "⚔️", color: "#9333EA" },
+                    { floor: 8, name: "Arcano do Conhecimento", title: "Mago Ancestral", icon: "🔮", color: "#7C3AED" },
+                    { floor: 7, name: "Titã de Ferro Forjado", title: "Defensor Pesado", icon: "🛡️", color: "#6366F1" },
+                    { floor: 6, name: "Caçador das Sombras", title: "Arqueira Mística", icon: "🏹", color: "#2563EB" },
+                    { floor: 5, name: "Sentinela Veterana", title: "Guerreiro de Elite", icon: "⚔️", color: "#0284C7" },
+                    { floor: 4, name: "Gárgula do Labirinto", title: "Fera Alada", icon: "💀", color: "#0D9488" },
+                    { floor: 3, name: "Fera do Abismo", title: "Monstro Rastejante", icon: "🐺", color: "#16A34A" },
+                    { floor: 2, name: "Soldado das Trevas", title: "Guarda da Entrada", icon: "🗡️", color: "#CA8A04" },
+                    { floor: 1, name: "Primeiro Desafio", title: "A Base da Torre", icon: "🌱", color: "#475569" },
+                  ].map((tf) => {
+                    const isConquered = tf.floor < towerFloor;
+                    const isCurrent = tf.floor === towerFloor;
+                    const isLockedFloor = tf.floor > towerFloor;
+
+                    return (
+                      <div
+                        key={tf.floor}
+                        className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 transition-all ${
+                          isCurrent
+                            ? "border-amber-400 bg-amber-500/15 shadow-lg shadow-amber-500/10"
+                            : isConquered
+                            ? "border-emerald-500/60 bg-[var(--bg-card)]/90 opacity-85"
+                            : "border-[var(--border-color)] bg-[var(--bg-card)]/75 opacity-60"
+                        }`}
+                      >
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center font-black text-base shrink-0 shadow"
+                          style={{
+                            backgroundColor: isCurrent ? "#FACC15" : tf.color,
+                            color: isCurrent ? "#0F172A" : "#FFFFFF",
+                          }}
+                        >
+                          {tf.floor}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`font-black text-sm sm:text-base truncate ${
+                              isCurrent
+                                ? "text-amber-400"
+                                : "text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {tf.icon} {tf.name}
+                          </p>
+                          <p className="text-xs text-[var(--text-secondary)] truncate">
+                            {tf.title}
+                          </p>
+                        </div>
+
+                        {isCurrent && (
+                          <div className="shrink-0 flex items-center gap-2">
+                            <div className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-400/15 border border-amber-400/50">
+                              <img
+                                src={selectedHeroPortrait}
+                                alt={currentUser?.personagem || "Seu Herói"}
+                                className="w-6 h-6 rounded-full object-cover border border-amber-400"
+                              />
+                              <span className="text-[10px] font-black text-amber-300 tracking-wide">
+                                VOCÊ ESTÁ AQUI
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleIniciarModo(
+                                  "sobrevivencia",
+                                  undefined,
+                                  (tf.floor - 1) % 4
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow cursor-pointer transition"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-slate-950" />
+                              <span>Desafiar</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {isConquered && (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[11px] font-black">
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            VENCIDO
+                          </span>
+                        )}
+
+                        {isLockedFloor && (
+                          <Lock className="w-4 h-4 text-[var(--text-muted)] shrink-0 mr-1" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleIniciarModo(
+                      "sobrevivencia",
+                      undefined,
+                      (towerFloor - 1) % 4
+                    )
+                  }
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-black text-sm shadow-xl transition cursor-pointer"
+                >
+                  <Shield className="w-5 h-5" />
+                  <span>DESAFIAR ANDAR {towerFloor} DA TORRE</span>
+                </button>
               </div>
-            );
-          })}
-        </div>
-      )}
+            )}
+
+            {/* MODO 3: BOSS RUSH (Arena dos Mestres — 4 Chefes em Sequência) */}
+            {selectedMode === "boss_rush" && (
+              <div className="w-full max-w-3xl space-y-5">
+                <div className="rounded-2xl border-2 border-rose-500/60 bg-rose-950/35 backdrop-blur-md p-5 shadow-lg space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-rose-600 flex items-center justify-center shadow-lg shadow-rose-600/30 shrink-0">
+                      <Trophy className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg sm:text-xl font-black text-[var(--text-primary)] tracking-tight">
+                        ARENA DOS MESTRES
+                      </h3>
+                      <p className="text-xs font-extrabold text-rose-300">
+                        Boss Rush: Duelo Consecutivo de Titãs ({bossRushConcluidas.length}/4 vencidos)
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    🩸{" "}
+                    <strong className="text-rose-400 font-black">
+                      VIDA CONSECUTIVA:
+                    </strong>{" "}
+                    Apenas Chefes Poderosos! Sua vida{" "}
+                    <strong className="text-rose-400">
+                      NÃO regenera entre as fases
+                    </strong>
+                    : você inicia o combate com a mesma vida que sobrou do chefe anterior. Sobreviva à sequência inteira!
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {[
+                    { id: 1, name: "Guardião de Pedra", hp: 150, trait: "Golpes Sísmicos & Defesa Alta", icon: "🛡️", color: "#D97706" },
+                    { id: 2, name: "Spectre da Meia-Noite", hp: 175, trait: "Respostas Rápidas & Dano Veloz", icon: "❄️", color: "#3B82F6" },
+                    { id: 3, name: "Arquimago das Sombras", hp: 200, trait: "QTEs Arcanos & Magia Pesada", icon: "🔮", color: "#8B5CF6" },
+                    { id: 4, name: "Soberano do Conhecimento", hp: 250, trait: "O Titã Final da Trilha", icon: "👑", color: "#EF4444" },
+                  ].map((boss, idx) => {
+                    const relatedFase = fases[idx] || fases[0];
+                    const isCompleted = relatedFase
+                      ? bossRushConcluidas.includes(relatedFase._id)
+                      : false;
+                    const isBossUnlocked =
+                      idx === 0 ||
+                      Boolean(
+                        fases[idx - 1] &&
+                          bossRushConcluidas.includes(fases[idx - 1]._id)
+                      );
+
+                    return (
+                      <div
+                        key={boss.id}
+                        className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all ${
+                          isCompleted
+                            ? "border-emerald-500/70 bg-[var(--bg-card)]"
+                            : isBossUnlocked
+                            ? "border-[var(--border-color)] bg-[var(--bg-card)] hover:border-rose-400"
+                            : "border-[var(--border-color)] bg-[var(--bg-card)]/75 opacity-60"
+                        }`}
+                        style={{ backgroundColor: "var(--bg-card)" }}
+                      >
+                        <div
+                          className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 shadow-md"
+                          style={{ backgroundColor: boss.color }}
+                        >
+                          {boss.icon}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-black text-sm sm:text-base text-[var(--text-primary)]">
+                              {boss.name}
+                            </p>
+                            <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 text-[11px] font-black">
+                              {boss.hp} HP
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                            {boss.trait}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!isBossUnlocked}
+                          onClick={() =>
+                            handleIniciarModo("boss_rush", relatedFase?._id, idx)
+                          }
+                          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-extrabold text-xs shadow transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                          style={{
+                            backgroundColor: isCompleted
+                              ? "#10B981"
+                              : isBossUnlocked
+                              ? boss.color
+                              : "#4B5563",
+                          }}
+                        >
+                          {isCompleted ? (
+                            <>
+                              <Check className="w-4 h-4 stroke-[3]" />
+                              <span>Venceu</span>
+                            </>
+                          ) : isBossUnlocked ? (
+                            <>
+                              <Swords className="w-4 h-4" />
+                              <span>Duelo</span>
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="w-3.5 h-3.5" />
+                              <span>Bloq.</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleIniciarModo("boss_rush", undefined, 0)}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-sm shadow-xl transition cursor-pointer"
+                >
+                  <Trophy className="w-5 h-5" />
+                  <span>ENTRAR NA ARENA DOS MESTRES</span>
+                </button>
+              </div>
+            )}
+
+            {/* MODO 4: SPEEDRUN (Trilha Contra o Tempo — Cronômetro Regressivo) */}
+            {selectedMode === "speedrun" && (
+              <div className="w-full max-w-3xl space-y-5">
+                <div className="rounded-2xl border-2 border-amber-500/60 bg-amber-950/30 backdrop-blur-md p-5 shadow-lg space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/30 shrink-0">
+                      <Zap className="w-6 h-6 text-slate-950 fill-slate-950" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg sm:text-xl font-black text-[var(--text-primary)] tracking-tight">
+                        TRILHA CONTRA O TEMPO
+                      </h3>
+                      <p className="text-xs font-extrabold text-amber-400">
+                        Cronômetro Regressivo Decrescente
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    ⏱️ Cada fase diminui seu tempo total no relógio! Respostas corretas concedem{" "}
+                    <strong className="text-amber-400">+3s de bônus</strong>, enquanto erros descontam{" "}
+                    <strong className="text-rose-400">5 segundos</strong>. Responda rápido antes que o tempo zere!
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {[
+                    { id: 1, title: fases[0]?.titulo || "Aquecimento Veloz", time: 50, desc: "Ritmo inicial para testar seus reflexos", bg: "#F59E0B" },
+                    { id: 2, title: fases[1]?.titulo || "Pressão Crescente", time: 40, desc: "O relógio acelera! Menos tempo por decisão", bg: "#D97706" },
+                    { id: 3, title: fases[2]?.titulo || "Zona Crítica", time: 30, desc: "Alta adrenalina: apenas 30 segundos no contador", bg: "#B45309" },
+                    { id: 4, title: fases[3]?.titulo || "Sprint Final do Conhecimento", time: 20, desc: "20 segundos extremos! Apenas respostas imediatas", bg: "#78350F" },
+                  ].map((sp, idx) => {
+                    const relatedFase = fases[idx] || fases[0];
+                    const isCompleted = relatedFase
+                      ? speedrunConcluidas.includes(relatedFase._id)
+                      : false;
+                    const isSpeedUnlocked =
+                      idx === 0 ||
+                      Boolean(
+                        fases[idx - 1] &&
+                          speedrunConcluidas.includes(fases[idx - 1]._id)
+                      );
+
+                    return (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        disabled={!isSpeedUnlocked}
+                        onClick={() =>
+                          handleIniciarModo("speedrun", relatedFase?._id, idx)
+                        }
+                        className={`w-full flex items-center gap-3 p-4 rounded-2xl border-2 text-left transition-all cursor-pointer disabled:cursor-not-allowed ${
+                          isCompleted
+                            ? "border-emerald-500/70 bg-[var(--bg-card)]"
+                            : isSpeedUnlocked
+                            ? "border-[var(--border-color)] bg-[var(--bg-card)] hover:border-amber-400 hover:-translate-y-0.5"
+                            : "border-[var(--border-color)] bg-[var(--bg-card)]/75 opacity-60"
+                        }`}
+                        style={{ backgroundColor: "var(--bg-card)" }}
+                      >
+                        <div
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-white font-black text-sm shrink-0 shadow"
+                          style={{ backgroundColor: sp.bg }}
+                        >
+                          <Clock className="w-4 h-4" />
+                          <span>{sp.time}s</span>
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <p className="font-extrabold text-sm sm:text-base text-[var(--text-primary)] truncate">
+                            Fase {sp.id}: {sp.title}
+                          </p>
+                          <p className="text-xs text-[var(--text-secondary)] truncate">
+                            {sp.desc}
+                          </p>
+                        </div>
+
+                        <div
+                          className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 shadow"
+                          style={{
+                            backgroundColor: isCompleted
+                              ? "#10B981"
+                              : isSpeedUnlocked
+                              ? "#F59E0B"
+                              : "#4B5563",
+                          }}
+                        >
+                          {isCompleted ? (
+                            <Check className="w-5 h-5 stroke-[3]" />
+                          ) : isSpeedUnlocked ? (
+                            <Play className="w-4 h-4 fill-white" />
+                          ) : (
+                            <Lock className="w-4 h-4" />
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleIniciarModo("speedrun")}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-sm shadow-xl transition cursor-pointer"
+                >
+                  <Zap className="w-5 h-5 fill-slate-950" />
+                  <span>INICIAR DESAFIO CONTRA O TEMPO</span>
+                </button>
+              </div>
+            )}
+
+            {/* MODO 5: MUNDO ABERTO (Exploração Livre 2D & Mentores NPCs) */}
+            {selectedMode === "mundo_aberto" && (
+              <div className="w-full max-w-3xl space-y-5">
+                <div className="rounded-2xl border-2 border-sky-500/60 bg-sky-950/35 backdrop-blur-md p-5 shadow-lg space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-sky-600 flex items-center justify-center shadow-lg shadow-sky-600/30 shrink-0">
+                      <Compass className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg sm:text-xl font-black text-[var(--text-primary)] tracking-tight">
+                        MUNDO ABERTO
+                      </h3>
+                      <p className="text-xs font-extrabold text-sky-400">
+                        Exploração Livre 2D • Converse com NPCs
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    🌍 Ande livremente com seu herói pelo vale panorâmico, explore diferentes áreas e converse com mentores para aprender lições valiosas.{" "}
+                    <strong className="text-sky-400">
+                      Sem relógio, sem perda de vida e sem pressão de XP
+                    </strong>
+                    !
+                  </p>
+                </div>
+
+                <div
+                  className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 space-y-2 shadow-sm"
+                  style={{
+                    backgroundColor: "var(--bg-card)",
+                    borderColor: "var(--border-color)",
+                  }}
+                >
+                  <p className="font-extrabold text-sm text-[var(--text-primary)]">
+                    🎮 Como Jogar no Mundo Aberto:
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    • <strong className="text-amber-400">PC / Teclado:</strong> Use{" "}
+                    <code>[W][A][S][D]</code> ou as Setas para andar, <code>[E]</code> para conversar com NPCs e{" "}
+                    <code>[Espaço]</code> para pular.
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    • <strong className="text-sky-400">Celular / Toque:</strong> Use o D-Pad virtual no canto inferior esquerdo e o botão{" "}
+                    <strong>[💬 Conversar]</strong> ao se aproximar de um mentor.
+                  </p>
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-extrabold uppercase tracking-wider text-[var(--text-secondary)] mb-3">
+                    Sábios &amp; Mentores no Mapa
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      { id: 1, name: "Mestre Valerius", role: "Arquivista Ancestral", tip: "Ensina segredos da história das trilhas e memorização ativa.", icon: "🧙‍♂️" },
+                      { id: 2, name: "Sophia", role: "A Exploradora", tip: "Compartilha rotas do vale, orientação geográfica e curiosidades.", icon: "🏹" },
+                      { id: 3, name: "Boran", role: "O Guardião", tip: "Treina foco inabalável, postura e disciplina de guerreiro.", icon: "🛡️" },
+                      { id: 4, name: "Roland", role: "O Andarilho", tip: "Dicas práticas de raciocínio lógico e resolução de problemas.", icon: "⚔️" },
+                    ].map((npc) => (
+                      <div
+                        key={npc.id}
+                        className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-4 space-y-2 shadow-sm"
+                        style={{
+                          backgroundColor: "var(--bg-card)",
+                          borderColor: "var(--border-color)",
+                        }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl">{npc.icon}</span>
+                          <div>
+                            <p className="font-extrabold text-sm text-[var(--text-primary)]">
+                              {npc.name}
+                            </p>
+                            <p className="text-[11px] font-bold text-sky-400">
+                              {npc.role}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                          {npc.tip}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleIniciarModo("mundo_aberto")}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white font-black text-sm shadow-xl transition cursor-pointer"
+                >
+                  <Compass className="w-5 h-5" />
+                  <span>ENTRAR NO MUNDO ABERTO</span>
+                </button>
+              </div>
+            )}
           </>
         )}
 

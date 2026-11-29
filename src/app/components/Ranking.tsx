@@ -53,24 +53,24 @@ interface CurrentUser {
 }
 
 function getCharacterImage(charName?: string | null): string {
-  if (!charName) return "/img/samurai.png";
+  if (!charName) return "/img/heroi_samurai.png";
   const normalized = charName.toLowerCase().trim();
   if (normalized.includes("samurai") || normalized.includes("kaito")) {
-    return "/img/samurai.png";
+    return "/img/heroi_samurai.png";
   }
   if (
     normalized.includes("mago") ||
     normalized.includes("valerius") ||
     normalized.includes("arcano")
   ) {
-    return "/img/mago.png";
+    return "/img/heroi_mago.png";
   }
   if (
     normalized.includes("guerreiro") ||
     normalized.includes("boran") ||
     normalized.includes("cavaleiro")
   ) {
-    return "/img/guerreiro.png";
+    return "/img/heroi_guerreiro.png";
   }
   if (normalized.includes("arqueira") || normalized.includes("lyra")) {
     return "/img/arqueira.png";
@@ -78,7 +78,7 @@ function getCharacterImage(charName?: string | null): string {
   if (normalized.includes("spectre") || normalized.includes("draven")) {
     return "/img/spectre.png";
   }
-  return "/img/samurai.png";
+  return "/img/heroi_samurai.png";
 }
 
 function extractRankingArray(raw: unknown): LeaderboardUser[] {
@@ -858,8 +858,8 @@ export default function Ranking() {
           <>
             {/* Pódio Top 3 Visual */}
             {usersList.length >= 2 && (
-              <div className="mb-8 pt-4 px-2">
-                <div className="flex items-end justify-center gap-3 sm:gap-6 max-w-2xl mx-auto">
+              <div className="mb-8 pt-4 px-1 sm:px-2">
+                <div className="flex items-end justify-center gap-2 sm:gap-6 max-w-2xl mx-auto">
                   {podiumSlots.map((slot) => {
                     const entry = usersList[slot.index];
                     if (!entry) return null;
@@ -870,7 +870,7 @@ export default function Ranking() {
                     return (
                       <div
                         key={`podium-${entry._id}-${slot.index}`}
-                        className={`flex flex-col items-center flex-1 max-w-[175px] ${
+                        className={`flex flex-col items-center flex-1 min-w-0 max-w-[175px] ${
                           slot.index === 0 ? "-mt-3" : ""
                         }`}
                       >
@@ -885,11 +885,11 @@ export default function Ranking() {
                           <img
                             src={getCharacterImage(entry.personagem)}
                             alt={displayName}
-                            className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover bg-slate-700 ring-4 ${
+                            className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover bg-slate-700 ring-4 ${
                               isMe ? "ring-amber-400" : slot.ring
                             } shadow-lg`}
                           />
-                          <span className="absolute -bottom-1 -right-1 text-lg sm:text-xl leading-none">
+                          <span className="absolute -bottom-1 -right-1 text-base sm:text-xl leading-none">
                             {slot.medal}
                           </span>
                         </div>

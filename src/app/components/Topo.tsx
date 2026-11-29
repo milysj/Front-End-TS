@@ -256,8 +256,6 @@ const Topo = () => {
                   >
                     <div
                       style={{
-                        transform: isMobile ? "scale(1.10)" : "scale(1.25)",
-                        transformOrigin: "left center",
                         display: "flex",
                         alignItems: "center",
                       }}
@@ -265,11 +263,17 @@ const Topo = () => {
                       {/* Logo */}
                       <div>
                         <Image
-                          width={240}
-                          height={128}
+                          width={isMobile ? 140 : 190}
+                          height={isMobile ? 46 : 62}
                           src="/svg/EstudeMyLogo.svg"
                           alt="Logo"
-                          style={{ display: "block" }}
+                          style={{
+                            display: "block",
+                            width: isMobile ? "135px" : "185px",
+                            height: "auto",
+                            maxHeight: isMobile ? "42px" : "56px",
+                            objectFit: "contain",
+                          }}
                         />
                       </div>
                     </div>
@@ -278,23 +282,24 @@ const Topo = () => {
               </div>
             )}
 
-            {/* Barra de Pesquisa (Desktop) - ALTERADO: Centralizada na navbar, oculta na página de busca */}
+            {/* Barra de Pesquisa (Desktop) - Responsiva sem espremer a navbar */}
             {!isMobile && !isBuscaPage && (
               <div
                 style={{
                   display: "flex",
                   justifyContent: "center",
                   alignItems: "center",
-                  width: "80%",
-                  marginLeft: "50px",
+                  flex: 1,
+                  minWidth: 0,
+                  marginLeft: "20px",
+                  marginRight: "16px",
                 }}
               >
                 <Form
-                  className="d-flex my-2 my-lg-0"
+                  className="d-flex my-2 my-lg-0 w-100"
                   onSubmit={handleSearchSubmit}
                   style={{
-                    width: "80%",
-                    maxWidth: "500px",
+                    maxWidth: "460px",
                     margin: 0,
                   }}
                 >
@@ -339,9 +344,9 @@ const Topo = () => {
             {/* NOVO: Barra de Pesquisa (Mobile - Aberta) - Ocultar na página de busca */}
             {isMobile && mobileSearchOpen && !isBuscaPage && (
               <Form
-                className="d-flex flex-grow-1"
+                className="d-flex align-items-center flex-grow-1 w-100"
                 onSubmit={handleSearchSubmit}
-                style={{ marginLeft: "80px", marginRight: "15px" }}
+                style={{ marginLeft: "6px", marginRight: "10px", gap: "6px" }}
               >
                 {/* Botão de fechar */}
                 <Button
@@ -684,6 +689,81 @@ const Topo = () => {
           </Container>
         </Navbar>
       </div>
+
+      {/* Barra de Navegação Inferior (Modo App Mobile para telas < 992px, oculta no /game) */}
+      {isMobile && pathname !== "/game" && (
+        <nav
+          aria-label="Navegação inferior mobile"
+          className="fixed bottom-0 inset-x-0 z-[1050] border-t border-[var(--border-color)] bg-[var(--bg-card)]/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.18)]"
+          style={{
+            backgroundColor: "var(--bg-card)",
+            borderColor: "var(--border-color)",
+            paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          }}
+        >
+          <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
+            {[
+              {
+                href: "/home",
+                label: "Início",
+                icon: <HouseDoor size={20} />,
+              },
+              {
+                href: "/ranking",
+                label: "Ranking",
+                icon: <BarChart size={20} />,
+              },
+              {
+                href: "/meusCursos",
+                label: "Cursos",
+                icon: <Book size={20} />,
+              },
+              tipoUsuario === "PROFESSOR" ||
+              tipoUsuario === "ADMINISTRADOR" ||
+              tipoUsuario === "OWNER"
+                ? {
+                    href: "/gerenciarTrilha",
+                    label: "Trilhas",
+                    icon: <BackpackFill size={20} />,
+                  }
+                : {
+                    href: "/salvas",
+                    label: "Salvas",
+                    icon: <BookmarkFill size={20} />,
+                  },
+              {
+                href: "/perfil",
+                label: "Perfil",
+                icon: <Person size={20} />,
+              },
+            ].map((tab) => {
+              const isActive =
+                pathname === tab.href ||
+                (tab.href !== "/home" && pathname?.startsWith(tab.href));
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors no-underline ${
+                    isActive
+                      ? "text-indigo-500 dark:text-indigo-400"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                  style={{ textDecoration: "none" }}
+                >
+                  {isActive && (
+                    <span className="absolute top-0 w-8 h-1 rounded-b-full bg-indigo-500" />
+                  )}
+                  <span className={isActive ? "scale-110 transition-transform" : ""}>
+                    {tab.icon}
+                  </span>
+                  <span className="truncate max-w-full px-1">{tab.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 };

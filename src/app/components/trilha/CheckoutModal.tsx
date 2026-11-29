@@ -209,7 +209,7 @@ export default function CheckoutModal({
     <AnimatePresence>
       {visible && (
         <div
-          className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-[1200] flex items-end sm:items-center justify-center p-0 sm:p-5"
           role="dialog"
           aria-modal="true"
           aria-label="Checkout Seguro EstudeMy"
@@ -223,11 +223,11 @@ export default function CheckoutModal({
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 20 }}
+            initial={{ opacity: 0, scale: 0.96, y: 24 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 20 }}
+            exit={{ opacity: 0, scale: 0.96, y: 24 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="relative z-10 w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-[var(--bg-card)] border-2 border-[var(--border-color)] shadow-2xl overflow-hidden"
+            className="relative z-10 w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--bg-card)] border-2 border-b-0 sm:border-b-2 border-[var(--border-color)] shadow-2xl overflow-hidden"
             style={{
               backgroundColor: "var(--bg-card)",
               borderColor: "var(--border-color)",

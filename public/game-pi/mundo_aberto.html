@@ -1180,12 +1180,60 @@
                         <line x1="3" y1="21" x2="10" y2="14"></line>
                     </svg>
                 </button>
+                <button class="top-action-btn" id="world-mobile-rotate-btn" style="display: none; border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; padding: 8px 10px;" onclick="window.parent && window.parent !== window ? window.parent.postMessage({ type: 'TOGGLE_PORTRAIT_ROTATE' }, '*') : null" title="Girar Tela" aria-label="Girar Tela">
+                    <svg id="world-mobile-rotate-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.2s ease;">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                    </svg>
+                </button>
+                <button class="top-action-btn" id="world-mobile-invert-btn" style="display: none; border-color: rgba(255, 255, 255, 0.25); color: #e2e8f0; padding: 8px 10px;" onclick="window.parent && window.parent !== window ? window.parent.postMessage({ type: window.__estudemyWorldIsPortrait ? 'TOGGLE_PORTRAIT_INVERT' : 'TOGGLE_LANDSCAPE_INVERT' }, '*') : null" title="Inverter Lado da Tela" aria-label="Inverter Lado da Tela">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
+                        <path d="M21 3v5h-5"></path>
+                        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
+                        <path d="M8 16H3v5"></path>
+                    </svg>
+                </button>
                 <button class="top-action-btn" onclick="exitWorld()" style="border-color:#ef4444; background: rgba(239, 68, 68, 0.2);">
                     <span>🚪</span>
                     <span>Sair</span>
                 </button>
             </div>
         </header>
+        <script>
+            window.addEventListener('message', function (ev) {
+                if (!ev || !ev.data || ev.data.type !== 'ORIENTATION_STATE') return;
+                var isMobile = !!ev.data.isMobile;
+                var isPortrait = !!ev.data.isPortrait;
+                var isPortraitRotated = !!ev.data.isPortraitRotated;
+                var landscapeInverted = !!ev.data.landscapeInverted;
+                window.__estudemyWorldIsPortrait = isPortrait;
+                var rotBtn = document.getElementById('world-mobile-rotate-btn');
+                var rotIcon = document.getElementById('world-mobile-rotate-icon');
+                var invBtn = document.getElementById('world-mobile-invert-btn');
+                if (!isMobile) {
+                    if (rotBtn) rotBtn.style.display = 'none';
+                    if (invBtn) invBtn.style.display = 'none';
+                    return;
+                }
+                if (isPortrait) {
+                    if (rotBtn) {
+                        rotBtn.style.display = 'flex';
+                        rotBtn.style.borderColor = isPortraitRotated ? 'rgba(56, 189, 248, 0.8)' : 'rgba(255, 255, 255, 0.25)';
+                        rotBtn.style.color = isPortraitRotated ? '#38bdf8' : '#e2e8f0';
+                    }
+                    if (rotIcon) rotIcon.style.transform = isPortraitRotated ? 'rotate(90deg)' : 'rotate(0deg)';
+                    if (invBtn) invBtn.style.display = isPortraitRotated ? 'flex' : 'none';
+                } else {
+                    if (rotBtn) rotBtn.style.display = 'none';
+                    if (invBtn) {
+                        invBtn.style.display = 'flex';
+                        invBtn.style.borderColor = landscapeInverted ? 'rgba(251, 191, 36, 0.8)' : 'rgba(255, 255, 255, 0.25)';
+                        invBtn.style.color = landscapeInverted ? '#fcd34d' : '#e2e8f0';
+                    }
+                }
+            });
+        </script>
 
         <!-- 3. Diálogo RPG -->
         <div id="dialogue-modal">

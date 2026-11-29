@@ -306,6 +306,12 @@ const GameComponent = () => {
         setShowGuide(true);
       } else if (data.type === "TOGGLE_FULLSCREEN") {
         void toggleFullscreen();
+      } else if (data.type === "TOGGLE_PORTRAIT_ROTATE") {
+        togglePortraitRotate();
+      } else if (data.type === "TOGGLE_PORTRAIT_INVERT") {
+        togglePortraitInvert();
+      } else if (data.type === "TOGGLE_LANDSCAPE_INVERT") {
+        toggleLandscapeInvert();
       } else if (data.type === "AVANCAR_FASE") {
         avancarParaProximaFase(data.nextFaseId);
       } else if (data.type === "FIM_FASE") {
@@ -659,7 +665,7 @@ const GameComponent = () => {
     setIframeKey(Date.now());
   };
 
-  const togglePortraitRotate = () => {
+  const togglePortraitRotate = useCallback(() => {
     setIsPortraitRotated((prev) => {
       const novo = !prev;
       exibirToast(
@@ -667,17 +673,17 @@ const GameComponent = () => {
       );
       return novo;
     });
-  };
+  }, [exibirToast]);
 
-  const togglePortraitInvert = () => {
+  const togglePortraitInvert = useCallback(() => {
     setPortraitAngle((prev) => {
       const novo = prev === 90 ? 270 : 90;
       exibirToast(`Rotação invertida (${novo}°)`);
       return novo;
     });
-  };
+  }, [exibirToast]);
 
-  const toggleLandscapeInvert = () => {
+  const toggleLandscapeInvert = useCallback(() => {
     setLandscapeInverted((prev) => {
       const novo = !prev;
       exibirToast(
@@ -685,31 +691,43 @@ const GameComponent = () => {
       );
       return novo;
     });
-  };
+  }, [exibirToast]);
 
-  // Sincroniza estado de tela cheia com o botão dentro do frame do jogo
-  useEffect(() => {
-    const syncFullscreen = () => {
-      const isFs = !!(
-        document.fullscreenElement ||
-        (document as any).webkitFullscreenElement
+  const syncIframeUiState = useCallback(() => {
+    const isFs = !!(
+      document.fullscreenElement ||
+      (document as any).webkitFullscreenElement
+    );
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "FULLSCREEN_STATE", active: isFs },
+        "*"
       );
-      try {
-        iframeRef.current?.contentWindow?.postMessage(
-          { type: "FULLSCREEN_STATE", active: isFs },
-          "*"
-        );
-      } catch {
-        // ignore
-      }
-    };
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    document.addEventListener("webkitfullscreenchange", syncFullscreen);
+      iframeRef.current?.contentWindow?.postMessage(
+        {
+          type: "ORIENTATION_STATE",
+          isMobile,
+          isPortrait,
+          isPortraitRotated,
+          landscapeInverted,
+        },
+        "*"
+      );
+    } catch {
+      // ignore
+    }
+  }, [isMobile, isPortrait, isPortraitRotated, landscapeInverted]);
+
+  // Sincroniza estado de tela cheia e orientação mobile com os botões dentro do frame do jogo
+  useEffect(() => {
+    syncIframeUiState();
+    document.addEventListener("fullscreenchange", syncIframeUiState);
+    document.addEventListener("webkitfullscreenchange", syncIframeUiState);
     return () => {
-      document.removeEventListener("fullscreenchange", syncFullscreen);
-      document.removeEventListener("webkitfullscreenchange", syncFullscreen);
+      document.removeEventListener("fullscreenchange", syncIframeUiState);
+      document.removeEventListener("webkitfullscreenchange", syncIframeUiState);
     };
-  }, []);
+  }, [syncIframeUiState]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -858,6 +876,7 @@ const GameComponent = () => {
               ref={iframeRef}
               key={`${iframeKey}-${gameIframeSrc}`}
               src={gameIframeSrc}
+              onLoad={syncIframeUiState}
               className="w-full h-full border-none m-0 p-0 outline-none block"
               title="EstudeMy RPG Engine V4"
               allow="autoplay; fullscreen; keyboard; orientation"
@@ -866,64 +885,6 @@ const GameComponent = () => {
           )}
         </div>
       </div>
-
-      {/* 3. Controles auxiliares exclusivos para rotação em dispositivos móveis */}
-      {isMobile && podeExibirJogo && !fimDeJogo && (
-        <div className="fixed bottom-3 right-3 z-[9000] flex items-center gap-2 pointer-events-auto">
-          {isPortrait ? (
-            <>
-              <button
-                onClick={togglePortraitRotate}
-                aria-label={
-                  isPortraitRotated
-                    ? "Voltar ao Modo Retrato Normal"
-                    : "Girar para Modo Horizontal"
-                }
-                title={
-                  isPortraitRotated
-                    ? "Voltar ao Modo Retrato Normal (0°)"
-                    : "Girar para Modo Horizontal"
-                }
-                className={`p-2 rounded-lg border backdrop-blur-md shadow-lg active:scale-95 transition-all cursor-pointer ${
-                  isPortraitRotated
-                    ? "bg-slate-900/90 hover:bg-slate-800 text-sky-300 border-sky-400/50"
-                    : "bg-slate-900/80 hover:bg-slate-800 text-slate-200 border-white/20"
-                }`}
-              >
-                <RotateCcw
-                  className={`w-4 h-4 transition-transform ${
-                    isPortraitRotated ? "rotate-90" : ""
-                  }`}
-                />
-              </button>
-
-              {isPortraitRotated && (
-                <button
-                  onClick={togglePortraitInvert}
-                  aria-label="Inverter Lado da Rotação"
-                  title="Inverter Lado (90° ↔ 270°)"
-                  className="p-2 rounded-lg bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-white/20 backdrop-blur-md shadow-lg active:scale-95 transition-all cursor-pointer"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                </button>
-              )}
-            </>
-          ) : (
-            <button
-              onClick={toggleLandscapeInvert}
-              aria-label="Inverter Orientação"
-              title="Inverter Orientação (180°)"
-              className={`p-2 rounded-lg border backdrop-blur-md shadow-lg active:scale-95 transition-all cursor-pointer ${
-                landscapeInverted
-                  ? "bg-amber-900/85 hover:bg-amber-800 text-amber-200 border-amber-400/50"
-                  : "bg-slate-900/85 hover:bg-slate-800 text-slate-200 border-white/20"
-              }`}
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      )}
 
       {/* 4. Modal de Vitória */}
       <AnimatePresence>
