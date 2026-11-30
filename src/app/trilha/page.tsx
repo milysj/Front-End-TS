@@ -12,6 +12,7 @@ import { useKeyboardNavigation } from "@/app/hooks/useAccessibility";
 function TrilhaContent() {
   const searchParams = useSearchParams();
   const trilhaId = searchParams.get("trilhaId");
+  const accessCode = searchParams.get("code");
   const backgroundImage = useBackgroundImage("pages");
   useKeyboardNavigation();
 
@@ -40,7 +41,7 @@ function TrilhaContent() {
               <h1 id="trilha-title" className="sr-only">
                 {trilhaId ? "Detalhes da Trilha" : "Trilhas Disponíveis"}
               </h1>
-              <Trilhas trilhaId={trilhaId || undefined} />
+              <Trilhas trilhaId={trilhaId || undefined} accessCode={accessCode || undefined} />
             </section>
 
             <Footer />

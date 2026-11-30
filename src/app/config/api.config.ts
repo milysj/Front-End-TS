@@ -103,6 +103,9 @@ export const API_ENDPOINTS = {
   RANKING: {
     GERAL: "/api/ranking",
     NIVEL: "/api/ranking/nivel",
+    SPEEDRUN: "/api/ranking/speedrun",
+    TORRE: "/api/ranking/torre",
+    BOSS_RUSH: "/api/ranking/bossrush",
   },
   // Feedback
   FEEDBACK: "/api/feedback",

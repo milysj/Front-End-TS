@@ -40,6 +40,9 @@
 })();
 
 function obter_dados_fase_js() {
+    if (window.gameData) {
+        return JSON.stringify(window.gameData);
+    }
     if (parent && parent.gameData) {
         return JSON.stringify(parent.gameData);
     }
@@ -48,6 +51,13 @@ function obter_dados_fase_js() {
 
 function jogar_voltar_js() {
     console.log("[PonteJS] Tentando voltar para a trilha / página anterior...");
+    try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === "function") {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: "VOLTAR_PAGINA" }));
+            return;
+        }
+    } catch (e) {}
+
     try {
         if (window.parent && typeof window.parent.jogar_voltar_js === "function") {
             window.parent.jogar_voltar_js();
@@ -85,6 +95,12 @@ function jogar_voltar_js() {
 function notificar_vitoria_js() {
     console.log("[PonteJS] Vitória! Notificando aplicação...");
     try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === "function") {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: "FIM_FASE", vitoria: true }));
+        }
+    } catch (e) {}
+
+    try {
         if (window.parent) {
             window.parent.postMessage({ type: "FIM_FASE", vitoria: true }, "*");
         }
@@ -96,10 +112,57 @@ function notificar_vitoria_js() {
 function notificar_derrota_js() {
     console.log("[PonteJS] Derrota! Notificando aplicação...");
     try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === "function") {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: "FIM_FASE", vitoria: false }));
+        }
+    } catch (e) {}
+
+    try {
         if (window.parent) {
             window.parent.postMessage({ type: "FIM_FASE", vitoria: false }, "*");
         }
     } catch (e) {
         console.error("Erro ao enviar mensagem de derrota:", e);
     }
+}
+
+function abrir_guia_js() {
+    try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === "function") {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ABRIR_GUIA" }));
+            return;
+        }
+    } catch (e) {}
+
+    try {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "ABRIR_GUIA" }, "*");
+            return;
+        }
+    } catch (e) {}
+}
+
+function alternar_tela_cheia_js() {
+    try {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "TOGGLE_FULLSCREEN" }, "*");
+            return;
+        }
+    } catch (e) {}
+
+    try {
+        if (!document.fullscreenElement) {
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen();
+            } else if (document.documentElement.webkitRequestFullscreen) {
+                document.documentElement.webkitRequestFullscreen();
+            }
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+        }
+    } catch (e) {}
 }

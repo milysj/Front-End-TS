@@ -235,7 +235,11 @@
     "xpLabel": "XP",
     "guerreiro": "Warrior",
     "mago": "Mage",
-    "samurai": "Samurai"
+    "samurai": "Samurai",
+    "subtitle": "Top heroes of the week",
+    "xpTab": "Level / XP",
+    "accuracyTab": "Accuracy Rate",
+    "noUsers": "No heroes on the leaderboard yet."
   },
   "myCourses": {
     "title": "My Courses",

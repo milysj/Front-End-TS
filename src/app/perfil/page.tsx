@@ -118,10 +118,10 @@ export default function PerfilPage() {
   // Obter imagem do personagem
   const getPersonagemImage = (personagem: string) => {
     const personagemLower = personagem?.toLowerCase() || "";
-    if (personagemLower === "guerreiro") return "/img/personagem.png";
-    if (personagemLower === "mago") return "/img/personagem.png";
-    if (personagemLower === "samurai") return "/img/personagem.png";
-    return "/img/personagem.png";
+    if (personagemLower.includes("guerreiro") || personagemLower.includes("boran")) return "/img/heroi_guerreiro.png";
+    if (personagemLower.includes("mago") || personagemLower.includes("valerius")) return "/img/heroi_mago.png";
+    if (personagemLower.includes("samurai") || personagemLower.includes("kaito")) return "/img/heroi_samurai.png";
+    return "/img/heroi_samurai.png";
   };
 
   const getPersonagemTranslated = (personagem?: string) => {

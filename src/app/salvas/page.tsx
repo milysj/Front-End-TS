@@ -24,7 +24,6 @@ interface Trilha {
 export default function MenuTrilhas() {
   const { language, t } = useLanguage();
   const backgroundImage = useBackgroundImage("pages");
-  const [isMobile, setIsMobile] = useState(false);
   const [trilhasSalvas, setTrilhasSalvas] = useState<Trilha[]>([]);
   const [loading, setLoading] = useState(true);
   useKeyboardNavigation();
@@ -34,18 +33,6 @@ export default function MenuTrilhas() {
   useLayoutEffect(() => {
     document.title = `${t("savedLessons.title") || "Lições Salvas"} - Estude.My`;
   }, [t]);
-
-  // Hook para detectar se está em tela mobile
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 992);
-    };
-
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
 
   // Carregar trilhas salvas
   useEffect(() => {
@@ -132,16 +119,12 @@ export default function MenuTrilhas() {
             <Topo />
 
             <section
-              className={`pt-6 w-full ${
-                isMobile ? "px-4" : "max-w-5/6 mx-auto px-24"
-              }`}
+              className="pt-5 sm:pt-6 pb-8 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-10"
               aria-labelledby="licoes-salvas-title"
             >
               <h1
                 id="licoes-salvas-title"
-                className={`${
-                  isMobile ? "text-2xl" : "text-3xl"
-                } p-4 rounded-xl text-[var(--text-primary)] font-bold bg-[var(--bg-card)] bg-opacity-80 backdrop-blur-sm border border-[var(--border-color)] transition-colors duration-300`}
+                className="text-xl sm:text-3xl px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl text-[var(--text-primary)] font-extrabold bg-[var(--bg-card)]/90 backdrop-blur-sm mb-4 border border-[var(--border-color)] shadow-sm transition-colors duration-300"
                 style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--border-color)' }}
               >
                 {t("savedLessons.title") || "Lições Salvas"}
